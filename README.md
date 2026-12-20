@@ -1,101 +1,119 @@
-# SynView — SegTest Studio
+# SynView — Computer Vision Workspace
 
-SynView is a native Rust desktop workspace built with [Rune](https://github.com/anomalyco/rune) for browsing computer-vision datasets and reviewing SegTest model results.
+SynView is a standalone native Rust desktop application for dataset indexing, model inference, segmentation inspection, evaluation, comparison, and reporting. It does not import, launch, or require SegTest, and it can be checked out and run independently.
 
-## Current implementation
+## Features
 
-- Rune native app shell with Overview, Datasets, Models, Experiments, Compare, and Reports pages.
-- Folder-based dataset import through the native folder picker.
-- Persistent dataset registry in `workspace/workspace.sqlite`.
-- Background/cancellable recursive image indexing with live progress, dimensions, file sizes, sample ordering, and a dataset manifest fingerprint.
-- YOLO label discovery and COCO instance annotation count discovery.
-- Dataset browser with dataset list, sample list, selected-image preview, and annotation/sample metadata.
-- SegTest YAML config discovery and file picker.
-- Single-model inference and multi-model comparison launch through the existing SegTest CLI, with latest prediction artifact discovery.
-- Background SegTest comparison process launch with log capture and manual status refresh.
-- Dataset-vs-dataset relative-path comparison.
-- Model-vs-dataset box and instance-mask evaluation for YOLO and COCO ground truth, including compressed RLE.
-- Filled ground-truth and model mask overlays in the dataset image inspector.
-- Per-image experiment progress streamed through the native UI using Rune's wake/poll lifecycle.
-- COCO mAP@[0.50:0.95] and per-threshold AP reports.
-- Model-vs-model comparison through the existing SegTest `compare` command.
-- Reports page that discovers SegTest HTML/JSON/CSV artifacts.
+- Focused three-screen workflow: Evaluate, Datasets, and Results. Model registration, dataset selection, and batch evaluation are combined in the Evaluate workspace.
+- Dataset import and persistent SQLite registry.
+- Background, cancellable recursive indexing with live progress, image dimensions, file sizes, annotation counts, and manifest fingerprints.
+- YOLO detection/segmentation labels and COCO instance annotations, including compressed and uncompressed RLE.
+- Dataset browser with image preview and filled ground-truth/prediction mask overlays.
+- SynView-owned YAML model configuration and inference runner.
+- Ultralytics YOLO detection/segmentation inference adapter with a persistent model library and batch evaluation of all registered checkpoints.
+- Content-addressed prediction cache: adding a new checkpoint evaluates only new/changed model inputs; unchanged model predictions are reused.
+- Automatic model-to-model output agreement, including mean mask IoU, mask disagreement and unmatched instances, even when datasets are unlabelled.
+- Automatic ground-truth evaluation for labelled datasets; unlabelled datasets never receive fabricated accuracy metrics.
+- Per-image inference progress, run cancellation, prediction JSON, annotated images, and latency metrics.
+- Dataset comparison using relative paths, SHA-256 image hashes, and annotation counts.
+- Box and instance-mask evaluation: precision, recall, F1, per-class/per-image metrics, mask IoU, AP50, and COCO mAP@[.50:.95].
+- Persistent evaluation reports in the SynView workspace.
 
-The first implementation is intentionally incremental. See [implementation status](docs/implementation-status.md) for supported formats and current limitations.
+## Intended user workflow
 
-## Workspace layout
+1. Open **Evaluate**.
+2. Add a dataset folder once. SynView indexes it in the background and identifies labelled and unlabelled images.
+3. Add each model checkpoint (`.pt`) once. Checkpoints are registered persistently.
+4. Select the dataset and run **Run evaluation**. All registered models are included automatically.
+5. Open **Results** for accuracy, mask quality, latency and model-to-model mask disagreement.
 
-This checkout is intended to live at `~/local-code-twin/synview`, beside the existing SegTest checkout at `~/local-code-twin/seg-test`.
+When a new checkpoint is added, unchanged model predictions are loaded from the cache. Only new or changed checkpoint/dataset/settings combinations require inference again. Ground-truth evaluation is recalculated against the current labels.
 
-```text
-local-code-twin/
-  synview/
-    Cargo.toml
-    src/main.rs
-    tools/evaluate_predictions.py
-    workspace/                 # local runtime data; ignored by Git
-  seg-test/
-    src/segtest/               # existing Python inference adapters
-    configs/
-    runs/                      # generated experiment artifacts
-```
+## Requirements
 
-## Build and run
+- Ubuntu/Linux, Rust toolchain, and Python 3.10+.
+- Python evaluation dependencies are installed in SynView's own `.venv`.
+- Model inference uses the optional Ultralytics backend. Install it only if inference is required.
 
-The current Rune revision is pinned in `Cargo.toml`:
-
-`07912dbb8259af5fcda0f6350afdd9f670b7bb39`
-
-Build:
+## Setup
 
 ```bash
 cd ~/local-code-twin/synview
+python3 -m venv .venv
+.venv/bin/pip install -e '.[dev]'
+# Optional: enable Ultralytics YOLO inference
+.venv/bin/pip install -e '.[yolo]'
+```
+
+Build and run:
+
+```bash
 cargo check
 cargo test
 ./tools/run.sh
 ```
 
-Headless render (useful on the e-con machine when no desktop display is attached):
+Headless render:
 
 ```bash
 cargo run -- --snap /tmp/synview.png
 ```
 
-Rune is pre-release, so update the pinned revision only as a deliberate dependency upgrade. The official Rune README documents the native UI and headless render workflow: https://github.com/anomalyco/rune
-
-## SegTest setup
-
-Install the lightweight SegTest runtime and development dependencies. This does not install YOLO or RF-DETR model runtimes:
+Run the standalone test suite:
 
 ```bash
-cd ~/local-code-twin/seg-test
-python3 -m venv .venv
-.venv/bin/pip install -e '.[dev]'
-.venv/bin/pytest
+./tools/test.sh
 ```
 
-Install the model backend you need separately, following the SegTest README:
+## Model configuration
 
-```bash
-.venv/bin/pip install -e '.[yolo]'
-# or
-.venv/bin/pip install -e '.[rfdetr]'
+Configs live in `configs/`. The starter library includes YOLOv8n-Seg and YOLOv8s-Seg examples; their `.pt` files are local-only under `validation-data/checkpoints/`. Existing configs are scanned at startup and valid checkpoint paths are added to the model library automatically. You can also import additional `.pt` checkpoints from the Evaluate screen.
+
+```yaml
+experiment:
+  name: my-segmentation-run
+  output_dir: ../workspace/runs
+
+dataset:
+  images: /absolute/path/to/images
+
+inference:
+  min_confidence: 0.25
+  iou_threshold: 0.7
+  image_size: 640
+
+models:
+  - name: model-a
+    task: segment
+    weights: /absolute/path/to/model.pt
+    device: cpu
 ```
 
-SynView invokes the existing SegTest Python package. It does not reimplement YOLO, RF-DETR, or custom model loading.
+The main Evaluate screen lets you add a dataset folder and import `.pt` checkpoints once. SynView automatically detects YOLO/COCO annotations, runs every registered model against the selected dataset, computes ground-truth metrics when labels exist, and compares model outputs. A SHA-256 cache key over the checkpoint, image contents and inference settings reuses unchanged predictions. Use `--force` with the inference runner only when a deliberate recomputation is required. Outputs are written under `workspace/runs/<experiment>_<timestamp>/`.
 
-## Comparison semantics
+The inference adapter currently supports Ultralytics YOLO checkpoints. Other model families need a native SynView adapter; they are not implicitly provided by another project.
 
-- **Dataset vs Dataset:** currently compares relative sample paths and reports added/removed paths. Content-hash and annotation-geometry diffs remain planned.
-- **Model vs Dataset:** evaluates class-aware one-to-one box and mask matches. Reports precision, recall, F1, per-class/per-image results, mask IoU, AP50 and COCO mAP@[0.50:0.95].
-- **Model vs Model:** delegates inference and report generation to SegTest's existing compare workflow.
+## Prediction format
 
-Ground-truth metrics are only meaningful when annotations and model class names are compatible. SegTest stores lossless compressed COCO RLE plus simplified preview polygons. The validation data includes synthetic SynGen scenes, real e-con product cutout images with alpha-derived masks, and a public YOLOv8n-Seg checkpoint inference run. See `validation-data/README.md` for sample sizes and accuracy limitations.
+SynView writes `predictions.json` as a list of image records. Each record contains an absolute image path, model name, and detections. Each detection contains class ID/name, confidence, `bbox_xyxy`, and optional `mask_polygons` plus `mask_shape`. The evaluator also accepts compressed COCO RLE in prediction records supplied by external tools.
 
-## Data safety
+## Evaluation
 
-- Original image and annotation files are read-only from SynView.
-- Dataset metadata is stored in `workspace/workspace.sqlite`.
-- SegTest predictions and reports remain in the SegTest run directory.
-- Local database, logs, and generated outputs are excluded from Git.
-- Do not commit model weights, private datasets, or generated run artifacts.
+For labelled datasets, evaluation runs automatically after inference. SynView supports YOLO labels and COCO instance JSON. It reports class-aware precision/recall/F1, box AP/mAP@[.50:.95], segmentation-mask AP/mAP@[.50:.95], mask IoU and mask F1 when segmentation geometry is available. For unlabelled datasets, SynView reports inference and mask statistics without claiming accuracy. When multiple models are evaluated, it also reports model-to-model mask agreement/disagreement and unmatched predictions. This output agreement is not ground-truth accuracy.
+
+## Workspace and data safety
+
+- `workspace/workspace.sqlite` stores dataset and model registry metadata.
+- `workspace/logs/` stores experiment logs.
+- `workspace/runs/` stores predictions, annotated images, and latency metrics.
+- `workspace/reports/` stores evaluation reports.
+- Original datasets and checkpoint files are read-only; SynView writes generated artifacts only under its workspace.
+- Do not commit private datasets, checkpoints, or generated run outputs.
+
+## Asset Library UI
+
+The dataset workspace follows a visual local-asset-browser pattern: a searchable library, dataset sources, labelled/unlabelled filters, thumbnail cards, paging and a selected-asset inspector. It adapts the asset-discovery ideas of Polydex to segmentation datasets rather than copying its branding or commercial asset categories.
+
+## Polydex-inspired Asset Library
+
+The Datasets workspace is presented as a local Asset Library: searchable image cards, dataset source navigation, labelled/unlabelled filters, thumbnail previews, paging and a selected-asset inspector. Ground-truth and model prediction overlays remain visible in the inspector. The interaction pattern is adapted for segmentation review and does not reuse Poliigon's brand assets or commercial marketplace categories.

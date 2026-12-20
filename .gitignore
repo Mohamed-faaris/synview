@@ -10,3 +10,7 @@ __pycache__/
 # Local model weights and generated inference outputs (keep summaries, not binaries).
 validation-data/checkpoints/
 validation-data/runs/
+/.venv/
+/*.egg-info/
+/build/
+/dist/

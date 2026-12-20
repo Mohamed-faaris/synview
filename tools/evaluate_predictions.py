@@ -162,13 +162,15 @@ def _class_label(item: dict) -> str:
 
 def average_precision_for_class(
     class_sample: dict, ground_truth: dict[str, list[dict]],
-    predictions_by_path: dict[str, list[dict]], iou_threshold: float,
+    predictions_by_path: dict[str, list[dict]], iou_threshold: float, use_masks: bool = False,
 ) -> dict:
-    total_truth = sum(1 for items in ground_truth.values() for item in items if class_matches(class_sample, item))
+    has_mask = lambda item: bool(item.get("mask_polygons") or item.get("mask_rle"))
+    total_truth = sum(1 for items in ground_truth.values() for item in items
+                      if class_matches(class_sample, item) and (not use_masks or has_mask(item)))
     candidates = []
     for image_path, predictions in predictions_by_path.items():
         for prediction in predictions:
-            if class_matches(class_sample, prediction):
+            if class_matches(class_sample, prediction) and (not use_masks or has_mask(prediction)):
                 candidates.append((float(prediction.get("confidence", 1.0)), image_path, prediction))
     candidates.sort(key=lambda row: row[0], reverse=True)
     matched: set[tuple[str, int]] = set()
@@ -181,7 +183,9 @@ def average_precision_for_class(
             for index, target in enumerate(truth):
                 if not class_matches(class_sample, target) or (image_path, index) in matched:
                     continue
-                overlap = box_iou(box, target["bbox"])
+                overlap = polygon_mask_iou(prediction, target) if use_masks else box_iou(box, target["bbox"])
+                if overlap is None:
+                    continue
                 if overlap > best_iou:
                     best_index, best_iou = index, overlap
         is_match = best_index is not None and best_iou >= iou_threshold
@@ -347,6 +351,20 @@ def evaluate_model(
                 class_aps.append(ap_value)
         ap_by_iou[f"{threshold:.2f}"] = round(sum(class_aps) / len(class_aps), 6) if class_aps else None
     valid_aps = [value for value in ap_by_iou.values() if value is not None]
+    has_segmentation = any(item.get("mask_polygons") or item.get("mask_rle")
+                           for items in ground_truth.values() for item in items)
+    mask_ap_by_iou = {}
+    if has_segmentation:
+        for threshold in thresholds:
+            class_aps = []
+            for class_sample in classes:
+                ap_value = average_precision_for_class(
+                    class_sample, ground_truth, predictions_by_path, threshold, use_masks=True
+                )["ap"]
+                if ap_value is not None:
+                    class_aps.append(ap_value)
+            mask_ap_by_iou[f"{threshold:.2f}"] = round(sum(class_aps) / len(class_aps), 6) if class_aps else None
+    valid_mask_aps = [value for value in mask_ap_by_iou.values() if value is not None]
     mask_tp = mask_fp = mask_fn = 0
     mask_ious = []
     mask_images = 0
@@ -385,6 +403,9 @@ def evaluate_model(
         "map50": ap_by_iou.get("0.50"),
         "map50_95": round(sum(valid_aps) / len(valid_aps), 6) if valid_aps else None,
         "ap_by_iou": ap_by_iou,
+        "mask_map50": mask_ap_by_iou.get("0.50"),
+        "mask_map50_95": round(sum(valid_mask_aps) / len(valid_mask_aps), 6) if valid_mask_aps else None,
+        "mask_ap_by_iou": mask_ap_by_iou,
         "ap_definition": "101-point interpolated AP; COCO mAP averages class AP over IoU 0.50:0.95 in 0.05 steps",
         "mask_metrics": {"images_with_masks": mask_images, "tp": mask_tp, "fp": mask_fp, "fn": mask_fn,
                          "precision": round(mask_precision, 6), "recall": round(mask_recall, 6),
@@ -455,7 +476,7 @@ def main():
         "limitations": [
             "Mask metrics require pycocotools and segmentation geometry in both ground truth and predictions.",
             "Class-aware greedy one-to-one matching at the configured IoU threshold.",
-            "AP uses 101-point interpolation and COCO mAP@[.50:.95] averages the ten configured IoU thresholds.",
+            "Box AP and segmentation-mask AP use 101-point interpolation and average ten IoU thresholds from .50 to .95.",
         ],
     }
     if len(model_results) == 1:

@@ -168,5 +168,377 @@
       ]
     },
     "interpretation": "The orange instance was detected and its matched mask IoU was 0.880564. The bottle instance was missed; additional COCO classes produced false positives. This is a small product-cutout smoke benchmark, not a representative camera-domain benchmark."
+  },
+  "two_model_comparison": {
+    "checkpoints": [
+      {
+        "name": "YOLOv8n-Seg",
+        "file": "checkpoints/yolov8n-seg.pt",
+        "source": "Ultralytics official COCO segmentation checkpoint"
+      },
+      {
+        "name": "YOLOv8s-Seg",
+        "file": "checkpoints/yolov8s-seg.pt",
+        "source": "Ultralytics official COCO segmentation checkpoint"
+      }
+    ],
+    "dataset": "product-cutouts (2 real e-con product cutout images; alpha-derived COCO masks)",
+    "inference": {
+      "models": [
+        {
+          "model": "YOLOv8n-Seg",
+          "images": 2,
+          "total_inference_ms": 2854.546,
+          "mean_inference_ms": 1427.273,
+          "median_inference_ms": 1922.4,
+          "wall_time_ms": 2865.152,
+          "cached": false
+        },
+        {
+          "model": "YOLOv8s-Seg",
+          "images": 2,
+          "total_inference_ms": 4637.136,
+          "mean_inference_ms": 2318.568,
+          "median_inference_ms": 2649.319,
+          "wall_time_ms": 4644.103,
+          "cached": false
+        }
+      ],
+      "images": 2
+    },
+    "ground_truth_evaluation": [
+      {
+        "model": "YOLOv8n-Seg",
+        "images_with_ground_truth": 2,
+        "images_with_predictions": 2,
+        "tp": 1,
+        "fp": 2,
+        "fn": 1,
+        "precision": 0.333333,
+        "recall": 0.5,
+        "f1": 0.4,
+        "mean_matched_box_iou": 0.842207,
+        "map50": 0.5,
+        "map50_95": 0.35,
+        "ap_by_iou": {
+          "0.50": 0.5,
+          "0.55": 0.5,
+          "0.60": 0.5,
+          "0.65": 0.5,
+          "0.70": 0.5,
+          "0.75": 0.5,
+          "0.80": 0.5,
+          "0.85": 0.0,
+          "0.90": 0.0,
+          "0.95": 0.0
+        },
+        "mask_map50": 0.5,
+        "mask_map50_95": 0.4,
+        "mask_ap_by_iou": {
+          "0.50": 0.5,
+          "0.55": 0.5,
+          "0.60": 0.5,
+          "0.65": 0.5,
+          "0.70": 0.5,
+          "0.75": 0.5,
+          "0.80": 0.5,
+          "0.85": 0.5,
+          "0.90": 0.0,
+          "0.95": 0.0
+        },
+        "ap_definition": "101-point interpolated AP; COCO mAP averages class AP over IoU 0.50:0.95 in 0.05 steps",
+        "mask_metrics": {
+          "images_with_masks": 2,
+          "tp": 1,
+          "fp": 2,
+          "fn": 1,
+          "precision": 0.333333,
+          "recall": 0.5,
+          "f1": 0.4,
+          "mean_matched_mask_iou": 0.873065
+        },
+        "per_class": [
+          {
+            "class": "bottle",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ground_truth": 1,
+            "predictions": 0,
+            "ap": 0.0
+          },
+          {
+            "class": "car",
+            "tp": 0,
+            "fp": 1,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ground_truth": 0,
+            "predictions": 2,
+            "ap": null
+          },
+          {
+            "class": "frisbee",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ground_truth": 0,
+            "predictions": 1,
+            "ap": null
+          },
+          {
+            "class": "orange",
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "ground_truth": 1,
+            "predictions": 1,
+            "ap": 1.0
+          },
+          {
+            "class": "stop sign",
+            "tp": 0,
+            "fp": 1,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ground_truth": 0,
+            "predictions": 1,
+            "ap": null
+          },
+          {
+            "class": "surfboard",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ground_truth": 0,
+            "predictions": 1,
+            "ap": null
+          }
+        ],
+        "per_image": [
+          {
+            "image": "/home/darsipro/local-code-twin/synview/validation-data/product-cutouts/images/orange.png",
+            "tp": 1,
+            "fp": 1,
+            "fn": 0,
+            "mean_matched_iou": 0.8422067377744963
+          },
+          {
+            "image": "/home/darsipro/local-code-twin/synview/validation-data/product-cutouts/images/coke.png",
+            "tp": 0,
+            "fp": 1,
+            "fn": 1,
+            "mean_matched_iou": null
+          }
+        ]
+      },
+      {
+        "model": "YOLOv8s-Seg",
+        "images_with_ground_truth": 2,
+        "images_with_predictions": 2,
+        "tp": 1,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5,
+        "mean_matched_box_iou": 0.838031,
+        "map50": 0.5,
+        "map50_95": 0.35,
+        "ap_by_iou": {
+          "0.50": 0.5,
+          "0.55": 0.5,
+          "0.60": 0.5,
+          "0.65": 0.5,
+          "0.70": 0.5,
+          "0.75": 0.5,
+          "0.80": 0.5,
+          "0.85": 0.0,
+          "0.90": 0.0,
+          "0.95": 0.0
+        },
+        "mask_map50": 0.5,
+        "mask_map50_95": 0.45,
+        "mask_ap_by_iou": {
+          "0.50": 0.5,
+          "0.55": 0.5,
+          "0.60": 0.5,
+          "0.65": 0.5,
+          "0.70": 0.5,
+          "0.75": 0.5,
+          "0.80": 0.5,
+          "0.85": 0.5,
+          "0.90": 0.5,
+          "0.95": 0.0
+        },
+        "ap_definition": "101-point interpolated AP; COCO mAP averages class AP over IoU 0.50:0.95 in 0.05 steps",
+        "mask_metrics": {
+          "images_with_masks": 2,
+          "tp": 1,
+          "fp": 1,
+          "fn": 1,
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1": 0.5,
+          "mean_matched_mask_iou": 0.90416
+        },
+        "per_class": [
+          {
+            "class": "bird",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ground_truth": 0,
+            "predictions": 1,
+            "ap": null
+          },
+          {
+            "class": "bottle",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ground_truth": 1,
+            "predictions": 0,
+            "ap": 0.0
+          },
+          {
+            "class": "car",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ground_truth": 0,
+            "predictions": 2,
+            "ap": null
+          },
+          {
+            "class": "orange",
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "ground_truth": 1,
+            "predictions": 1,
+            "ap": 1.0
+          },
+          {
+            "class": "stop sign",
+            "tp": 0,
+            "fp": 1,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ground_truth": 0,
+            "predictions": 1,
+            "ap": null
+          },
+          {
+            "class": "train",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ground_truth": 0,
+            "predictions": 1,
+            "ap": null
+          },
+          {
+            "class": "umbrella",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ground_truth": 0,
+            "predictions": 1,
+            "ap": null
+          }
+        ],
+        "per_image": [
+          {
+            "image": "/home/darsipro/local-code-twin/synview/validation-data/product-cutouts/images/orange.png",
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "mean_matched_iou": 0.838030870569302
+          },
+          {
+            "image": "/home/darsipro/local-code-twin/synview/validation-data/product-cutouts/images/coke.png",
+            "tp": 0,
+            "fp": 1,
+            "fn": 1,
+            "mean_matched_iou": null
+          }
+        ]
+      }
+    ],
+    "model_agreement": [
+      {
+        "model_a": "YOLOv8n-Seg",
+        "model_b": "YOLOv8s-Seg",
+        "images": 2,
+        "detections_a": 6,
+        "detections_b": 7,
+        "matched_instances": 4,
+        "unmatched_a": 2,
+        "unmatched_b": 3,
+        "mean_mask_iou": 0.847544,
+        "mask_disagreement": 0.152456,
+        "mean_box_iou": 0.818203,
+        "mean_confidence_delta": 0.138806,
+        "per_image": [
+          {
+            "image": "/home/darsipro/local-code-twin/synview/validation-data/product-cutouts/images/coke.png",
+            "detections_a": 1,
+            "detections_b": 1,
+            "matched": 1,
+            "unmatched_a": 0,
+            "unmatched_b": 0,
+            "mean_mask_iou": 0.989434
+          },
+          {
+            "image": "/home/darsipro/local-code-twin/synview/validation-data/product-cutouts/images/orange.png",
+            "detections_a": 5,
+            "detections_b": 6,
+            "matched": 3,
+            "unmatched_a": 2,
+            "unmatched_b": 3,
+            "mean_mask_iou": 0.800248
+          }
+        ],
+        "interpretation": "Output agreement only. This is not accuracy; ground-truth annotations are required for accuracy metrics."
+      }
+    ],
+    "interpretation": "Different official YOLOv8 segmentation model sizes were evaluated on the same product cutouts. YOLOv8n-Seg and YOLOv8s-Seg achieved mean matched mask IoU 0.847544 with mask disagreement 0.152456; two baseline detections and three candidate detections remained unmatched. This is a two-image smoke benchmark only."
   }
 }

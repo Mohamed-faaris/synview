@@ -1,20 +1,11 @@
-# SynView screenshot review
+# SynView screenshots
 
-Captured from the native Rune UI using its headless GPU renderer at 1560 × 980. These are actual application frames generated from the current source, not mockups.
+Native Rune application screenshots captured with SynView's headless snapshot mode.
 
-| File | Screen | What to review |
+| File | Page | Notes |
 |---|---|---|
-| `01-overview.png` | Overview | Workspace metrics, navigation and recent datasets |
-| `02-datasets.png` | Datasets | Dataset list, paginated sample browser, preview and annotation legend |
-| `03-models.png` | Models | SegTest YAML selection and run actions |
-| `04-experiments.png` | Experiments | Job status, refresh/cancel actions and log panel |
-| `05-compare.png` | Compare | Dataset/dataset, model/dataset and model/model workflows |
-| `06-reports.png` | Reports | Report discovery and evaluation report area |
+| `01-overview.png` | Evaluate | Select dataset, add checkpoints once, run all models together |
+| `02-datasets.png` | Datasets | Searchable image library, labelled/unlabelled filters and mask inspector |
+| `03-results.png` | Results | Ground-truth accuracy, mask quality, model disagreement and inference latency |
 
-To recapture one screen after a UI change:
-
-```bash
-SYNVIEW_CAPTURE_PAGE=compare cargo test capture_review_screenshots -- --nocapture
-```
-
-Valid page values: `overview`, `datasets`, `models`, `experiments`, `compare`, `reports`.
+These are application renders, not desktop photographs.

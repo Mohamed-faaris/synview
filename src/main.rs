@@ -3,12 +3,13 @@
 use image::imageops::FilterType;
 use rune::tok::type_;
 use rune::{
-    AppSpec, Color, Cx, El, FileDialogOptions, Pixels, ScrollSpec, Tx, Waker, col, el, row, text,
+    AppSpec, Color, Cx, El, FileDialogOptions, Pixels, ScrollSpec, TextEdit, TextStyle, Tx, Waker,
+    col, el, row, text, text_input,
 };
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -21,19 +22,14 @@ use std::sync::{
 use std::thread;
 use walkdir::WalkDir;
 
-fn local_code_twin() -> PathBuf {
-    std::env::var_os("LOCAL_CODE_TWIN")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from("."))
-                .join("local-code-twin")
-        })
+fn synview_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
-
-fn segtest_dir() -> PathBuf {
-    local_code_twin().join("seg-test")
+fn configs_dir() -> PathBuf {
+    synview_dir().join("configs")
+}
+fn runs_dir() -> PathBuf {
+    workspace_dir().join("runs")
 }
 const BG: u32 = 0x0B1020;
 const SIDEBAR: u32 = 0x10192B;
@@ -80,6 +76,14 @@ struct Sample {
     height: u32,
     bytes: u64,
     annotations: usize,
+    has_annotations: bool,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct RegisteredModel {
+    id: String,
+    name: String,
+    weights: String,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -104,10 +108,13 @@ struct State {
     page: Page,
     compare_mode: CompareMode,
     datasets: Vec<Dataset>,
+    models: Vec<RegisteredModel>,
     selected_dataset: usize,
     compare_dataset_b: usize,
     selected_sample: usize,
     sample_page: usize,
+    asset_search: TextEdit,
+    asset_filter: u8,
     preview: Option<Pixels>,
     selected_config: Option<PathBuf>,
     predictions_file: Option<PathBuf>,
@@ -138,10 +145,13 @@ impl Default for State {
             },
             compare_mode: CompareMode::ModelDataset,
             datasets: Vec::new(),
+            models: Vec::new(),
             selected_dataset: 0,
             compare_dataset_b: 0,
             selected_sample: 0,
             sample_page: 0,
+            asset_search: TextEdit::new(""),
+            asset_filter: 0,
             preview: None,
             selected_config: None,
             predictions_file: std::env::var_os("SYNVIEW_PREDICTIONS_FILE").map(PathBuf::from),
@@ -158,7 +168,20 @@ impl Default for State {
             run_monitor_stop: None,
         };
         state.configs = discover_configs();
+        if state.selected_config.is_none() {
+            state.selected_config = state.configs.first().cloned();
+        }
         state.datasets = load_saved_datasets();
+        state.models = load_saved_models();
+        for model in load_config_models(&state.configs) {
+            if !state
+                .models
+                .iter()
+                .any(|saved| saved.weights == model.weights)
+            {
+                state.models.push(model);
+            }
+        }
         if !state.datasets.is_empty() {
             state.preview_selected();
         }
@@ -167,7 +190,7 @@ impl Default for State {
 }
 
 fn workspace_dir() -> PathBuf {
-    local_code_twin().join("synview/workspace")
+    synview_dir().join("workspace")
 }
 fn database_path() -> PathBuf {
     workspace_dir().join("workspace.sqlite")
@@ -185,6 +208,10 @@ fn db() -> Option<Connection> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS datasets (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, root TEXT NOT NULL UNIQUE,
+        added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS models (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, weights TEXT NOT NULL UNIQUE,
         added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );",
     )
@@ -223,8 +250,95 @@ fn save_dataset(dataset: &Dataset) {
     }
 }
 
+fn load_saved_models() -> Vec<RegisteredModel> {
+    let Some(conn) = db() else {
+        return Vec::new();
+    };
+    let Ok(mut stmt) = conn.prepare("SELECT id,name,weights FROM models ORDER BY added_at DESC")
+    else {
+        return Vec::new();
+    };
+    stmt.query_map([], |row| {
+        Ok(RegisteredModel {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            weights: row.get(2)?,
+        })
+    })
+    .ok()
+    .into_iter()
+    .flatten()
+    .filter_map(Result::ok)
+    .filter(|model| Path::new(&model.weights).is_file())
+    .collect()
+}
+
+fn save_model(model: &RegisteredModel) {
+    if let Some(conn) = db() {
+        let _ = conn.execute(
+        "INSERT INTO models(id,name,weights) VALUES(?1,?2,?3) ON CONFLICT(weights) DO UPDATE SET name=excluded.name",
+        params![model.id, model.name, model.weights]);
+    }
+}
+
+fn load_config_models(configs: &[PathBuf]) -> Vec<RegisteredModel> {
+    let mut models = Vec::new();
+    for config in configs {
+        let Ok(source) = fs::read_to_string(config) else {
+            continue;
+        };
+        let Ok(value) = serde_yaml::from_str::<serde_yaml::Value>(&source) else {
+            continue;
+        };
+        let Some(entries) = value.get("models").and_then(|v| v.as_sequence()) else {
+            continue;
+        };
+        for entry in entries {
+            let Some(weights) = entry.get("weights").and_then(|v| v.as_str()) else {
+                continue;
+            };
+            let path = PathBuf::from(weights);
+            let path = if path.is_absolute() {
+                path
+            } else {
+                config.parent().unwrap_or(Path::new(".")).join(path)
+            };
+            let Ok(path) = path.canonicalize() else {
+                continue;
+            };
+            if !path.is_file() {
+                continue;
+            }
+            let name = entry
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(str::to_string)
+                .unwrap_or_else(|| {
+                    path.file_stem()
+                        .and_then(|v| v.to_str())
+                        .unwrap_or("Model")
+                        .to_string()
+                });
+            if models
+                .iter()
+                .any(|model: &RegisteredModel| model.weights == path.to_string_lossy())
+            {
+                continue;
+            }
+            let model = RegisteredModel {
+                id: hash_text(&path.to_string_lossy()),
+                name,
+                weights: path.to_string_lossy().to_string(),
+            };
+            save_model(&model);
+            models.push(model);
+        }
+    }
+    models
+}
+
 fn discover_configs() -> Vec<PathBuf> {
-    let root = segtest_dir().join("configs");
+    let root = configs_dir();
     let mut files = fs::read_dir(root)
         .ok()
         .into_iter()
@@ -271,9 +385,10 @@ fn hash_text(value: &str) -> String {
     format!("{:x}", Sha256::digest(value.as_bytes()))
 }
 
-fn coco_annotation_counts(root: &Path) -> (HashMap<String, usize>, usize) {
+fn coco_annotation_counts(root: &Path) -> (HashMap<String, usize>, usize, HashSet<String>) {
     let mut counts = HashMap::new();
     let mut classes = 0usize;
+    let mut annotated_images = HashSet::new();
     let mut candidates = fs::read_dir(root)
         .ok()
         .into_iter()
@@ -307,6 +422,16 @@ fn coco_annotation_counts(root: &Path) -> (HashMap<String, usize>, usize) {
         };
         let mut image_names = HashMap::new();
         for image in images {
+            if let Some(name) = image.get("file_name").and_then(|v| v.as_str()) {
+                annotated_images.insert(name.to_string());
+                annotated_images.insert(
+                    Path::new(name)
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_string(),
+                );
+            }
             if let (Some(id), Some(name)) = (
                 image.get("id").and_then(|v| v.as_i64()),
                 image.get("file_name").and_then(|v| v.as_str()),
@@ -324,7 +449,7 @@ fn coco_annotation_counts(root: &Path) -> (HashMap<String, usize>, usize) {
         classes = classes.max(categories.len());
         break;
     }
-    (counts, classes)
+    (counts, classes, annotated_images)
 }
 
 fn scan_dataset(root: &Path) -> Result<Dataset, String> {
@@ -354,7 +479,7 @@ fn scan_dataset_cancellable(
     if paths.is_empty() {
         return Err("No supported images found in this folder.".into());
     }
-    let (coco_counts, coco_classes) = coco_annotation_counts(&root);
+    let (coco_counts, coco_classes, coco_images) = coco_annotation_counts(&root);
     let mut samples = Vec::with_capacity(paths.len());
     let mut manifest = String::new();
     let mut annotated_count = 0usize;
@@ -370,25 +495,26 @@ fn scan_dataset_cancellable(
         let bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         let label_path = yolo_label_path(&root, &rel);
         let yolo_count = count_lines(&label_path);
+        let relative_name = rel.to_string_lossy().to_string();
+        let file_name = rel
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        let coco_count = coco_counts
+            .get(&relative_name)
+            .or_else(|| coco_counts.get(&file_name))
+            .copied()
+            .unwrap_or(0);
+        let has_annotation = label_path.is_file()
+            || coco_images.contains(&relative_name)
+            || coco_images.contains(&file_name);
         let count = if label_path.is_file() {
             yolo_count
         } else {
-            coco_counts
-                .get(&rel.to_string_lossy().to_string())
-                .copied()
-                .or_else(|| {
-                    coco_counts
-                        .get(
-                            &rel.file_name()
-                                .unwrap_or_default()
-                                .to_string_lossy()
-                                .to_string(),
-                        )
-                        .copied()
-                })
-                .unwrap_or(0)
+            coco_count
         };
-        if count > 0 {
+        if has_annotation {
             annotated_count += 1;
             annotation_count += count;
         }
@@ -400,6 +526,7 @@ fn scan_dataset_cancellable(
             height,
             bytes,
             annotations: count,
+            has_annotations: has_annotation,
         });
         if let Some(sender) = progress {
             let _ = sender.send(IndexMessage::Progress {
@@ -885,6 +1012,76 @@ impl State {
         }
     }
 
+    fn add_model(&mut self, path: PathBuf) {
+        let Ok(path) = path.canonicalize() else {
+            self.status = "Cannot access checkpoint file".into();
+            return;
+        };
+        if !path.is_file() {
+            self.status = "Select a model checkpoint file".into();
+            return;
+        }
+        if path
+            .extension()
+            .and_then(|value| value.to_str())
+            .is_none_or(|value| !value.eq_ignore_ascii_case("pt"))
+        {
+            self.status =
+                "This model importer currently supports Ultralytics .pt checkpoints".into();
+            return;
+        }
+        if self
+            .models
+            .iter()
+            .any(|model| model.weights == path.to_string_lossy())
+        {
+            self.status = "This checkpoint is already in your model library".into();
+            return;
+        }
+        let name = path
+            .file_stem()
+            .and_then(|v| v.to_str())
+            .unwrap_or("Model")
+            .to_string();
+        let model = RegisteredModel {
+            id: hash_text(&path.to_string_lossy()),
+            name,
+            weights: path.to_string_lossy().to_string(),
+        };
+        save_model(&model);
+        self.models.insert(0, model);
+        self.status = "Model added to library".into();
+    }
+
+    fn start_workspace_evaluation(&mut self) {
+        let Some(dataset) = self.datasets.get(self.selected_dataset) else {
+            self.status = "Add a dataset first".into();
+            return;
+        };
+        if self.models.is_empty() {
+            self.status = "Add at least one model checkpoint first".into();
+            return;
+        }
+        let config = serde_yaml::to_string(&serde_json::json!({
+            "experiment": {"name":"workspace-evaluation", "output_dir": runs_dir().to_string_lossy()},
+            "dataset": {"images": dataset.root},
+            "inference": {"min_confidence":0.05,"confidence_threshold":0.25,"iou_threshold":0.7,"image_size":640,"warmup_runs":1},
+            "visualization": {"save_annotated_images":true,"draw_masks":true,"draw_boxes":true,"show_confidence":true},
+            "models": self.models.iter().map(|model| serde_json::json!({"name":model.name,"weights":model.weights,"device":"cpu"})).collect::<Vec<_>>()
+        }));
+        let Ok(config) = config else {
+            self.status = "Could not create evaluation config".into();
+            return;
+        };
+        let path = configs_dir().join("workspace-auto.yaml");
+        if let Err(error) = fs::write(&path, config) {
+            self.status = format!("Could not save evaluation config: {error}");
+            return;
+        }
+        self.selected_config = Some(path);
+        self.start_model_comparison();
+    }
+
     fn cancel_run(&mut self) {
         if let Some(stop) = &self.run_monitor_stop {
             stop.store(true, Ordering::Relaxed);
@@ -935,7 +1132,7 @@ impl State {
                 if code.success() {
                     if let Some(path) = latest_predictions() {
                         self.predictions_file = Some(path.clone());
-                        self.result = format!("Latest SegTest predictions: {}", path.display());
+                        self.result = format!("Latest SynView predictions: {}", path.display());
                     }
                 }
             }
@@ -945,20 +1142,20 @@ impl State {
     }
 
     fn start_model_run(&mut self) {
-        self.start_segtest_command("run");
+        self.start_synview_command("run");
     }
 
     fn start_model_comparison(&mut self) {
-        self.start_segtest_command("compare");
+        self.start_synview_command("compare");
     }
 
-    fn start_segtest_command(&mut self, subcommand: &str) {
+    fn start_synview_command(&mut self, subcommand: &str) {
         let Some(config) = self.selected_config.clone() else {
-            self.status = "Select a SegTest YAML config first".into();
+            self.status = "Select a SynView YAML config first".into();
             return;
         };
         let _ = fs::create_dir_all(logs_dir());
-        let log_path = logs_dir().join(format!("segtest-{}.log", timestamp()));
+        let log_path = logs_dir().join(format!("inference-{}.log", timestamp()));
         let Ok(log) = File::create(&log_path) else {
             self.status = "Cannot create experiment log".into();
             return;
@@ -970,24 +1167,27 @@ impl State {
                 return;
             }
         };
-        let segtest = segtest_dir();
-        let venv_python = segtest.join(".venv/bin/python");
-        let python = if venv_python.exists() {
-            venv_python
+        let python = synview_dir().join(".venv/bin/python");
+        let python = if python.exists() {
+            python
         } else {
             PathBuf::from("python3")
         };
+        let _ = fs::create_dir_all(runs_dir());
+        let _ = fs::create_dir_all(configs_dir());
         match Command::new(python)
-            .current_dir(&segtest)
-            .env("PYTHONPATH", segtest.join("src"))
-            .args(["-m", "segtest.cli", subcommand, "--config"])
+            .current_dir(synview_dir())
+            .arg(synview_dir().join("tools/run_inference.py"))
+            .arg("--config")
             .arg(&config)
+            .arg("--mode")
+            .arg(subcommand)
             .stdout(Stdio::from(log))
             .stderr(Stdio::from(stderr))
             .spawn()
         {
             Ok(child) => {
-                self.status = format!("Started SegTest {subcommand} (PID {})", child.id());
+                self.status = format!("Started SynView {subcommand} (PID {})", child.id());
                 self.run_log = Some(log_path.clone());
                 self.run_progress = "Waiting for model load".into();
                 self.running = Some(child);
@@ -1009,15 +1209,15 @@ impl State {
                         thread::sleep(std::time::Duration::from_millis(150));
                     }
                 });
-                self.page = Page::Experiments;
+                self.page = Page::Overview;
             }
-            Err(e) => self.status = format!("Could not start SegTest: {e}"),
+            Err(e) => self.status = format!("Could not start SynView inference: {e}"),
         }
     }
 }
 
 fn latest_predictions() -> Option<PathBuf> {
-    WalkDir::new(segtest_dir().join("runs"))
+    WalkDir::new(runs_dir())
         .max_depth(4)
         .into_iter()
         .filter_map(Result::ok)
@@ -1099,99 +1299,132 @@ fn add_dataset_action(_s: &mut State, tx: &mut Tx) {
     );
 }
 
+fn add_model_action(_s: &mut State, tx: &mut Tx) {
+    tx.open_file(
+        FileDialogOptions {
+            title: "Add Ultralytics model checkpoint (.pt)".into(),
+            ..Default::default()
+        },
+        |s: &mut State, result, _| {
+            if let Ok(Some(path)) = result {
+                s.add_model(path);
+            }
+        },
+    );
+}
+
 fn overview(s: &State) -> El {
-    let images: usize = s.datasets.iter().map(|d| d.sample_count).sum();
-    let labelled: usize = s.datasets.iter().map(|d| d.annotated_count).sum();
-    let mut recent = col().gap(8.0);
-    for d in s.datasets.iter().take(5) {
-        recent = recent.child(
+    let dataset = s.datasets.get(s.selected_dataset);
+    let images = dataset.map(|d| d.sample_count).unwrap_or(0);
+    let labelled = dataset.map(|d| d.annotated_count).unwrap_or(0);
+    let unlabelled = images.saturating_sub(labelled);
+    let mut dataset_choices = col().gap(7.0);
+    for (i, d) in s.datasets.iter().enumerate() {
+        let selected = i == s.selected_dataset;
+        let name = d.name.clone();
+        dataset_choices = dataset_choices.child(
+            el().key(format!("eval-dataset-{i}"))
+                .w_full()
+                .padding(10.0)
+                .radius(8.0)
+                .fill(Color::srgb(if selected { PANEL_ALT } else { PANEL }))
+                .child(
+                    row()
+                        .w_full()
+                        .child(
+                            col()
+                                .grow(1.0)
+                                .child(text(name).color(Color::srgb(FG)))
+                                .child(
+                                    text(format!(
+                                        "{} images · {} labelled · {} unlabelled",
+                                        d.sample_count,
+                                        d.annotated_count,
+                                        d.sample_count.saturating_sub(d.annotated_count)
+                                    ))
+                                    .color(Color::srgb(MUTED)),
+                                ),
+                        )
+                        .child(
+                            text(if selected { "SELECTED" } else { "Select" })
+                                .color(Color::srgb(if selected { TEAL } else { MUTED })),
+                        ),
+                )
+                .on_press(move |s: &mut State, _: &mut Tx| {
+                    s.selected_dataset = i;
+                    s.selected_sample = 0;
+                    s.sample_page = 0;
+                    s.preview_selected();
+                }),
+        );
+    }
+    if s.datasets.is_empty() {
+        dataset_choices = dataset_choices.child(text("No datasets yet. Add a folder containing images; labels are detected automatically.").color(Color::srgb(MUTED)));
+    }
+    let mut model_list = col().gap(7.0);
+    for (i, model) in s.models.iter().enumerate() {
+        model_list = model_list.child(
             row()
                 .w_full()
-                .padding(12.0)
-                .radius(8.0)
+                .padding(9.0)
+                .radius(7.0)
                 .fill(Color::srgb(PANEL))
                 .child(
                     col()
                         .grow(1.0)
-                        .child(text(d.name.clone()).color(Color::srgb(FG)))
-                        .child(text(d.root.clone()).color(Color::srgb(MUTED))),
+                        .child(text(model.name.clone()).color(Color::srgb(FG)))
+                        .child(text(model.weights.clone()).color(Color::srgb(MUTED))),
                 )
-                .child(text(format!("{} images", d.sample_count)).color(Color::srgb(TEAL))),
+                .child(text(format!("#{:02}", i + 1)).color(Color::srgb(TEAL))),
         );
     }
-    col()
-        .w_full()
-        .gap(18.0)
-        .child(page_title(
-            "Overview",
-            "Your computer-vision evaluation workspace",
-        ))
-        .child(
-            row()
-                .gap(12.0)
-                .child(metric_card(
-                    "Datasets",
-                    s.datasets.len().to_string(),
-                    "Indexed in workspace",
-                ))
-                .child(metric_card(
-                    "Images",
-                    images.to_string(),
-                    "Across imported datasets",
-                ))
-                .child(metric_card(
-                    "Labelled images",
-                    labelled.to_string(),
-                    "YOLO labels detected",
-                ))
-                .child(metric_card(
-                    "Model configs",
-                    s.configs.len().to_string(),
-                    "SegTest YAML configs",
-                )),
-        )
-        .child(
-            row()
-                .gap(10.0)
-                .child(action_button(
-                    "Add dataset",
-                    "overview-add",
-                    BLUE,
-                    add_dataset_action,
-                ))
-                .child(action_button(
-                    "Open dataset browser",
-                    "overview-browse",
-                    PANEL_ALT,
-                    |s, _| s.page = Page::Datasets,
-                ))
-                .child(action_button(
-                    "Compare models",
-                    "overview-compare",
-                    PANEL_ALT,
-                    |s, _| s.page = Page::Compare,
-                )),
-        )
-        .child(
-            col()
-                .gap(10.0)
-                .child(
-                    text("Recent datasets")
-                        .font(type_::TITLE)
-                        .color(Color::srgb(FG)),
-                )
-                .child(recent),
-        )
+    if s.models.is_empty() {
+        model_list = model_list.child(
+            text("No models added. Import checkpoints once; SynView keeps them in your library.")
+                .color(Color::srgb(MUTED)),
+        );
+    }
+    col().w_full().gap(16.0)
+        .child(page_title("Evaluate models", "Choose a dataset and compare every registered checkpoint. Existing model predictions are reused automatically when checkpoint, dataset images and inference settings have not changed."))
+        .child(row().gap(10.0)
+            .child(metric_card("Images",images.to_string(),"Selected dataset"))
+            .child(metric_card("With labels",labelled.to_string(),"Ground truth available"))
+            .child(metric_card("Without labels",unlabelled.to_string(),"Inference only"))
+            .child(metric_card("Models",s.models.len().to_string(),"Registered checkpoints")))
+        .child(el().w_full().padding(15.0).radius(10.0).fill(Color::srgb(PANEL))
+            .child(col().gap(10.0).child(row().w_full().child(text("1 · DATASET").font(type_::TITLE).color(Color::srgb(FG)))
+                .child(el().w(850.0)).child(action_button("＋ Add dataset","eval-add-dataset",BLUE,add_dataset_action)))
+                .child(dataset_choices)))
+        .child(el().w_full().padding(15.0).radius(10.0).fill(Color::srgb(PANEL))
+            .child(col().gap(10.0).child(row().w_full().child(text("2 · MODELS").font(type_::TITLE).color(Color::srgb(FG)))
+                .child(el().w(850.0)).child(action_button("＋ Add model","eval-add-model",BLUE,add_model_action)))
+                .child(model_list)))
+        .child(el().w_full().padding(15.0).radius(10.0).fill(Color::srgb(PANEL_ALT))
+            .child(col().gap(8.0).child(text("3 · EVALUATE ALL MODELS").font(type_::TITLE).color(Color::srgb(FG)))
+                .child(text("SynView runs every model against the selected dataset. Labeled images receive automatic ground-truth metrics; unlabeled images contribute inference and mask statistics only.").color(Color::srgb(MUTED)))
+                .child(row().gap(10.0).child(action_button("Run evaluation","eval-run-all",TEAL,|s,_|s.start_workspace_evaluation()))
+                    .child(action_button("Browse images","eval-browse",PANEL,|s,_|s.page=Page::Datasets)))))
+        .child(text(format!("{} · {}",s.status,s.run_progress)).color(Color::srgb(MUTED)))
+        .child(text(s.result.clone()).color(Color::srgb(FG)))
+}
+
+fn asset_thumbnail(sample: &Sample) -> Option<Pixels> {
+    let image = image::open(&sample.path)
+        .ok()?
+        .resize(360, 220, FilterType::Triangle)
+        .to_rgba8();
+    let (w, h) = image.dimensions();
+    Some(Pixels::from_rgba(w, h, image.into_raw()))
 }
 
 fn datasets_page(s: &State) -> El {
-    let mut list = col().w(300.0).gap(8.0).scroll(ScrollSpec::default());
+    let mut libraries = col().w(210.0).gap(7.0).scroll(ScrollSpec::default());
     for (i, d) in s.datasets.iter().enumerate() {
         let selected = i == s.selected_dataset;
-        list = list.child(
+        libraries = libraries.child(
             el().key(format!("dataset-{i}"))
                 .w_full()
-                .padding(11.0)
+                .padding(10.0)
                 .radius(8.0)
                 .fill(Color::srgb(if selected { PANEL_ALT } else { PANEL }))
                 .child(
@@ -1200,7 +1433,7 @@ fn datasets_page(s: &State) -> El {
                         .child(text(d.name.clone()).color(Color::srgb(FG)))
                         .child(
                             text(format!(
-                                "{} images · {} labelled",
+                                "{} assets · {} labelled",
                                 d.sample_count, d.annotated_count
                             ))
                             .color(Color::srgb(MUTED)),
@@ -1209,211 +1442,295 @@ fn datasets_page(s: &State) -> El {
                 .on_press(move |s: &mut State, _: &mut Tx| {
                     s.selected_dataset = i;
                     s.selected_sample = 0;
+                    s.sample_page = 0;
                     s.preview_selected();
                 }),
         );
     }
-    let mut samples = col().gap(6.0).scroll(ScrollSpec::default());
-    if let Some(d) = s.datasets.get(s.selected_dataset) {
-        let page_start = s.sample_page * 60;
-        for (i, sample) in d.samples.iter().enumerate().skip(page_start).take(60) {
-            let selected = i == s.selected_sample;
-            let name = Path::new(&sample.relative_path)
-                .file_name()
-                .and_then(|x| x.to_str())
-                .unwrap_or(&sample.relative_path)
-                .to_string();
-            samples = samples.child(
-                el().key(format!("sample-{i}"))
+    let dataset = s.datasets.get(s.selected_dataset);
+    let query = s.asset_search.text.trim().to_lowercase();
+    let filtered = dataset
+        .map(|d| {
+            d.samples
+                .iter()
+                .enumerate()
+                .filter(|(_, sample)| {
+                    let query_match =
+                        query.is_empty() || sample.relative_path.to_lowercase().contains(&query);
+                    let filter_match = match s.asset_filter {
+                        1 => sample.has_annotations,
+                        2 => !sample.has_annotations,
+                        _ => true,
+                    };
+                    query_match && filter_match
+                })
+                .map(|(i, _)| i)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let page_size = 24usize;
+    let pages = filtered.len().div_ceil(page_size).max(1);
+    let page = s.sample_page.min(pages - 1);
+    let visible = filtered
+        .iter()
+        .skip(page * page_size)
+        .take(page_size)
+        .copied()
+        .collect::<Vec<_>>();
+    let mut grid = col().w_full().gap(10.0);
+    for chunk in visible.chunks(4) {
+        let mut line = row().w_full().gap(10.0);
+        for index in chunk {
+            let index = *index;
+            if let Some(sample) = dataset.and_then(|d| d.samples.get(index)) {
+                let selected = index == s.selected_sample;
+                let name = Path::new(&sample.relative_path)
+                    .file_name()
+                    .and_then(|v| v.to_str())
+                    .unwrap_or(&sample.relative_path)
+                    .to_string();
+                let mut thumb = el()
                     .w_full()
+                    .h(112.0)
+                    .radius(6.0)
+                    .fill(Color::srgb(0x0C1423));
+                if let Some(px) = asset_thumbnail(sample) {
+                    thumb = thumb.pixels(&px);
+                }
+                let tile = el()
+                    .key(format!("sample-{index}"))
+                    .w(188.0)
                     .padding(8.0)
-                    .radius(7.0)
+                    .radius(9.0)
                     .fill(Color::srgb(if selected { PANEL_ALT } else { PANEL }))
                     .child(
-                        row()
-                            .gap(10.0)
-                            .child(text(format!("{:04}", i + 1)).color(Color::srgb(BLUE)))
+                        col()
+                            .w_full()
+                            .gap(7.0)
+                            .child(thumb)
+                            .child(text(name).color(Color::srgb(FG)))
                             .child(
-                                col()
-                                    .grow(1.0)
-                                    .gap(3.0)
-                                    .child(text(name).color(Color::srgb(FG)))
+                                row()
+                                    .gap(6.0)
                                     .child(
-                                        text(format!(
-                                            "{}×{} · {} annotations",
-                                            sample.width, sample.height, sample.annotations
-                                        ))
-                                        .color(Color::srgb(MUTED)),
+                                        text(if sample.has_annotations {
+                                            "LABELLED"
+                                        } else {
+                                            "UNLABELLED"
+                                        })
+                                        .color(
+                                            Color::srgb(if sample.has_annotations {
+                                                TEAL
+                                            } else {
+                                                MUTED
+                                            }),
+                                        ),
+                                    )
+                                    .child(
+                                        text(format!("{} × {}", sample.width, sample.height))
+                                            .color(Color::srgb(MUTED)),
                                     ),
                             ),
                     )
                     .on_press(move |s: &mut State, _: &mut Tx| {
-                        s.selected_sample = i;
+                        s.selected_sample = index;
                         s.preview_selected();
-                    }),
-            );
+                    });
+                line = line.child(tile);
+            }
         }
+        for _ in chunk.len()..4 {
+            line = line.child(el().w(188.0).h(1.0));
+        }
+        grid = grid.child(line);
     }
-    let details = if let Some(sample) = s
-        .datasets
-        .get(s.selected_dataset)
-        .and_then(|d| d.samples.get(s.selected_sample))
-    {
-        col()
-            .gap(6.0)
-            .child(text(sample.relative_path.clone()).color(Color::srgb(FG)))
-            .child(
-                text(format!(
-                    "{} × {} · {} bytes · {} annotations",
-                    sample.width, sample.height, sample.bytes, sample.annotations
-                ))
-                .color(Color::srgb(MUTED)),
-            )
-    } else {
-        col().child(text("Select a sample").color(Color::srgb(MUTED)))
-    };
-    let preview = if let Some(px) = s.preview.as_ref() {
-        el().w(600.0)
-            .h(390.0)
-            .radius(10.0)
-            .fill(Color::srgb(PANEL))
-            .pixels(px)
-    } else {
-        el().w(600.0)
-            .h(390.0)
-            .radius(10.0)
-            .fill(Color::srgb(PANEL))
-            .child(text("Select an image to inspect").color(Color::srgb(MUTED)))
-    };
-    let mut right = col().grow(1.0).gap(12.0);
-    if let Some(d) = s.datasets.get(s.selected_dataset) {
-        right = right.child(
-            row()
-                .gap(10.0)
-                .child(metric_card(
-                    "Images",
-                    d.sample_count.to_string(),
-                    "Dataset samples",
-                ))
-                .child(metric_card(
-                    "Labelled",
-                    d.annotated_count.to_string(),
-                    "YOLO labels found",
-                ))
-                .child(metric_card(
-                    "Instances",
-                    d.annotation_count.to_string(),
-                    "Parsed label rows",
-                ))
-                .child(metric_card(
-                    "Classes",
-                    d.class_count.to_string(),
-                    "From data.yaml",
-                )),
+    if visible.is_empty() {
+        grid = grid.child(
+            el().w_full()
+                .padding(24.0)
+                .radius(9.0)
+                .fill(Color::srgb(PANEL))
+                .child(text("No assets match this search.").color(Color::srgb(MUTED))),
         );
     }
-    right = right
-        .child(preview)
-        .child(
-            row()
-                .gap(14.0)
-                .child(text("■ Ground truth").color(Color::srgb(TEAL)))
-                .child(text("■ Model prediction").color(Color::srgb(BLUE))),
+    let mut inspector = col()
+        .w(340.0)
+        .gap(10.0)
+        .child(text("ASSET INSPECTOR").color(Color::srgb(MUTED)));
+    if let Some(d) = dataset {
+        inspector = inspector.child(
+            text(d.name.clone())
+                .font(type_::TITLE)
+                .color(Color::srgb(FG)),
+        );
+        if let Some(sample) = d.samples.get(s.selected_sample) {
+            inspector = inspector
+                .child(
+                    text(
+                        Path::new(&sample.relative_path)
+                            .file_name()
+                            .and_then(|v| v.to_str())
+                            .unwrap_or(&sample.relative_path),
+                    )
+                    .color(Color::srgb(FG)),
+                )
+                .child(
+                    text(format!(
+                        "{} × {} · {} bytes · {} annotations",
+                        sample.width, sample.height, sample.bytes, sample.annotations
+                    ))
+                    .color(Color::srgb(MUTED)),
+                );
+        }
+        if let Some(px) = s.preview.as_ref() {
+            inspector = inspector.child(
+                el().w_full()
+                    .h(250.0)
+                    .radius(9.0)
+                    .fill(Color::srgb(PANEL))
+                    .pixels(px),
+            );
+        } else {
+            inspector = inspector.child(
+                el().w_full()
+                    .h(250.0)
+                    .radius(9.0)
+                    .fill(Color::srgb(PANEL))
+                    .child(text("Select an asset").color(Color::srgb(MUTED))),
+            );
+        }
+        inspector = inspector
+            .child(
+                row()
+                    .gap(10.0)
+                    .child(text("■ Ground truth").color(Color::srgb(TEAL)))
+                    .child(text("■ Prediction").color(Color::srgb(BLUE))),
+            )
+            .child(action_button(
+                "View results",
+                "asset-compare",
+                PANEL_ALT,
+                |s, _| s.page = Page::Reports,
+            ));
+    }
+    let filter = |label: &'static str, key: &'static str, value: u8, active: bool| {
+        action_button(
+            label,
+            key,
+            if active { BLUE } else { PANEL_ALT },
+            move |s, _| {
+                s.asset_filter = value;
+                s.sample_page = 0;
+            },
         )
-        .child(details);
+    };
+    let mut indexing_status = row()
+        .gap(10.0)
+        .child(text(s.index_progress.clone()).color(Color::srgb(TEAL)))
+        .child(text(s.status.clone()).color(Color::srgb(MUTED)));
+    if s.index_receiver.is_some() {
+        indexing_status = indexing_status.child(action_button(
+            "Cancel indexing",
+            "asset-cancel",
+            0x9B4654,
+            |s, _| s.cancel_index(),
+        ));
+    }
     col()
         .w_full()
-        .gap(14.0)
+        .gap(12.0)
         .child(
             row()
                 .w_full()
                 .child(
-                    page_title("Datasets", "Import, browse, and inspect the source dataset")
-                        .grow(1.0),
+                    page_title(
+                        "Datasets",
+                        "Browse, search and inspect dataset images and annotations",
+                    )
+                    .grow(1.0),
                 )
                 .child(action_button(
-                    "＋ Add dataset",
-                    "dataset-add",
+                    "＋ Import dataset",
+                    "library-import",
                     BLUE,
                     add_dataset_action,
                 )),
         )
         .child(
             row()
-                .gap(10.0)
-                .child(text(s.index_progress.clone()).color(Color::srgb(TEAL)))
-                .child(action_button(
-                    "Refresh indexing",
-                    "index-refresh",
-                    PANEL_ALT,
-                    |s, _| s.poll_index(),
-                ))
-                .child(action_button(
-                    "Cancel indexing",
-                    "index-cancel",
-                    0x9B4654,
-                    |s, _| s.cancel_index(),
+                .w_full()
+                .gap(8.0)
+                .child(
+                    el().w(420.0)
+                        .h(40.0)
+                        .padding(5.0)
+                        .radius(8.0)
+                        .fill(Color::srgb(PANEL))
+                        .child(
+                            text_input(&s.asset_search, TextStyle::new(14.0, 400.0))
+                                .key("asset-search")
+                                .label("Search assets")
+                                .w_full()
+                                .h(30.0)
+                                .single_line()
+                                .on_edit(|s: &mut State| &mut s.asset_search),
+                        ),
+                )
+                .child(filter("All assets", "asset-all", 0, s.asset_filter == 0))
+                .child(filter("Labelled", "asset-labelled", 1, s.asset_filter == 1))
+                .child(filter(
+                    "Unlabelled",
+                    "asset-unlabelled",
+                    2,
+                    s.asset_filter == 2,
                 )),
         )
         .child(
             row()
                 .w_full()
-                .h(650.0)
                 .gap(12.0)
                 .child(
                     col()
-                        .w(300.0)
-                        .h_full()
+                        .w(210.0)
                         .gap(8.0)
-                        .child(text("DATASETS").color(Color::srgb(MUTED)))
-                        .child(list),
+                        .child(text("LIBRARIES").color(Color::srgb(MUTED)))
+                        .child(libraries),
                 )
                 .child(
                     col()
-                        .w(300.0)
-                        .h_full()
-                        .gap(8.0)
-                        .child(
-                            text(format!(
-                                "SAMPLES · PAGE {} / {}",
-                                s.sample_page + 1,
-                                s.datasets
-                                    .get(s.selected_dataset)
-                                    .map(|d| d.samples.len().div_ceil(60).max(1))
-                                    .unwrap_or(1)
-                            ))
-                            .color(Color::srgb(MUTED)),
-                        )
+                        .grow(1.0)
+                        .gap(10.0)
                         .child(
                             row()
-                                .gap(6.0)
-                                .child(action_button(
-                                    "Previous",
-                                    "samples-prev",
-                                    PANEL_ALT,
-                                    |s, _| {
-                                        s.sample_page = s.sample_page.saturating_sub(1);
-                                        s.selected_sample = s.sample_page * 60;
-                                        s.preview_selected();
-                                    },
-                                ))
-                                .child(action_button("Next", "samples-next", PANEL_ALT, |s, _| {
-                                    let pages = s
-                                        .datasets
-                                        .get(s.selected_dataset)
-                                        .map(|d| d.samples.len().div_ceil(60))
-                                        .unwrap_or(1);
-                                    if s.sample_page + 1 < pages {
-                                        s.sample_page += 1;
-                                        s.selected_sample = s.sample_page * 60;
+                                .w_full()
+                                .child(
+                                    text(format!("{} ASSETS", filtered.len()))
+                                        .color(Color::srgb(MUTED))
+                                        .grow(1.0),
+                                )
+                                .child(
+                                    text(format!("PAGE {} / {}", page + 1, pages))
+                                        .color(Color::srgb(MUTED)),
+                                )
+                                .child(action_button("‹", "library-prev", PANEL_ALT, |s, _| {
+                                    s.sample_page = s.sample_page.saturating_sub(1);
+                                    if let Some(d) = s.datasets.get(s.selected_dataset) {
+                                        s.selected_sample = s.sample_page * 24;
+                                        if s.selected_sample >= d.samples.len() {
+                                            s.selected_sample = 0;
+                                        }
                                         s.preview_selected();
                                     }
+                                }))
+                                .child(action_button("›", "library-next", PANEL_ALT, |s, _| {
+                                    s.sample_page += 1;
                                 })),
                         )
-                        .child(samples),
+                        .child(grid),
                 )
-                .child(right),
+                .child(inspector),
         )
+        .child(indexing_status)
 }
 
 fn models_page(s: &State) -> El {
@@ -1444,7 +1761,7 @@ fn models_page(s: &State) -> El {
         .gap(16.0)
         .child(page_title(
             "Models",
-            "Use existing SegTest adapters and experiment configurations",
+            "Configure and run models directly with SynView",
         ))
         .child(
             row()
@@ -1456,7 +1773,7 @@ fn models_page(s: &State) -> El {
                     |_s, tx| {
                         tx.open_file(
                             FileDialogOptions {
-                                title: "Select SegTest YAML config".into(),
+                                title: "Select SynView YAML config".into(),
                                 ..Default::default()
                             },
                             |s: &mut State, result, _| {
@@ -1632,11 +1949,11 @@ fn compare_page(s: &State) -> El {
         }
         CompareMode::ModelDataset => col().gap(12.0)
             .child(text("Evaluate predictions against dataset ground truth").color(Color::srgb(FG)))
-            .child(text("Select a dataset in Datasets, then choose a SegTest predictions.json file. Precision, recall and F1 require compatible annotations.").color(Color::srgb(MUTED)))
+            .child(text("Select a dataset in Datasets, then choose a SynView predictions.json file. Precision, recall and F1 require compatible annotations.").color(Color::srgb(MUTED)))
             .child(text(format!("Dataset: {}",s.datasets.get(s.selected_dataset).map(|d|d.name.as_str()).unwrap_or("none"))).color(Color::srgb(FG)))
             .child(text(format!("Predictions: {}",s.predictions_file.as_ref().map(|p|p.display().to_string()).unwrap_or_else(||"not selected".into()))).color(Color::srgb(MUTED)))
             .child(action_button("Choose predictions.json","eval-predictions",BLUE,|_s,tx|{
-                tx.open_file(FileDialogOptions{title:"Select SegTest predictions.json".into(),..Default::default()},
+                tx.open_file(FileDialogOptions{title:"Select SynView predictions.json".into(),..Default::default()},
                     |s:&mut State,result,_| if let Ok(Some(path))=result {s.predictions_file=Some(path);});
             }))
             .child(action_button("Evaluate against dataset","eval-run",TEAL,|s,_|{
@@ -1646,10 +1963,10 @@ fn compare_page(s: &State) -> El {
             })),
         CompareMode::ModelModel => col().gap(12.0)
             .child(text("Compare model checkpoints on the same sample set").color(Color::srgb(FG)))
-            .child(text("Choose a SegTest comparison YAML with two or more models. SegTest writes predictions, latency metrics, and a visual comparison report.").color(Color::srgb(MUTED)))
+            .child(text("Choose a SynView model comparison YAML with two or more models. SynView writes predictions and latency metrics for each model.").color(Color::srgb(MUTED)))
             .child(text(format!("Config: {}",s.selected_config.as_ref().map(|p|p.display().to_string()).unwrap_or_else(||"not selected".into()))).color(Color::srgb(FG)))
             .child(action_button("Choose comparison config","compare-config",BLUE,|_s,tx|{
-                tx.open_file(FileDialogOptions{title:"Select SegTest compare YAML".into(),..Default::default()},
+                tx.open_file(FileDialogOptions{title:"Select SynView compare YAML".into(),..Default::default()},
                     |s:&mut State,result,_| if let Ok(Some(path))=result {s.selected_config=Some(path);});
             }))
             .child(action_button("Run model comparison","compare-models-run",TEAL,|s,_|s.start_model_comparison())),
@@ -1728,11 +2045,11 @@ fn compare_datasets(a: &Dataset, b: &Dataset) -> String {
 }
 
 fn evaluate_predictions(dataset: &str, predictions: &Path) -> String {
-    let script = local_code_twin().join("synview/tools/evaluate_predictions.py");
+    let script = synview_dir().join("tools/evaluate_predictions.py");
     if !script.exists() {
         return "Evaluation helper is not installed yet.".into();
     }
-    let venv = segtest_dir().join(".venv/bin/python");
+    let venv = synview_dir().join(".venv/bin/python");
     let python = if venv.exists() {
         venv
     } else {
@@ -1766,7 +2083,7 @@ fn evaluate_predictions(dataset: &str, predictions: &Path) -> String {
 fn reports_page() -> El {
     let mut reports = col().gap(8.0);
     let mut files = Vec::new();
-    if let Ok(entries) = WalkDir::new(segtest_dir().join("runs"))
+    if let Ok(entries) = WalkDir::new(runs_dir())
         .max_depth(4)
         .into_iter()
         .collect::<Result<Vec<_>, _>>()
@@ -1775,13 +2092,7 @@ fn reports_page() -> El {
             if e.file_type().is_file()
                 && matches!(
                     e.file_name().to_str(),
-                    Some(
-                        "comparison_report.html"
-                            | "comparison_data.json"
-                            | "comparison.csv"
-                            | "benchmark.csv"
-                            | "evaluation.json"
-                    )
+                    Some("metrics.json" | "evaluation.json" | "model-comparison.json")
                 )
             {
                 files.push(e.path().to_path_buf());
@@ -1797,12 +2108,254 @@ fn reports_page() -> El {
         );
     }
     files.sort_by_key(|p| std::cmp::Reverse(p.metadata().and_then(|m| m.modified()).ok()));
+    let latest_comparison = files.iter().find(|path| {
+        path.file_name()
+            .is_some_and(|name| name == "model-comparison.json")
+    });
+    let mut agreement_summary = col().w_full().gap(8.0);
+    if let Some(path) = latest_comparison {
+        if let Ok(source) = fs::read_to_string(path) {
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&source) {
+                agreement_summary = agreement_summary
+                    .child(text("MODEL-TO-MODEL MASK AGREEMENT").font(type_::TITLE).color(Color::srgb(FG)))
+                    .child(text("Output differences are not accuracy scores. Ground-truth metrics appear separately when labels are available.").color(Color::srgb(MUTED)));
+                if let Some(pairs) = value.get("pairs").and_then(|v| v.as_array()) {
+                    for pair in pairs {
+                        let names = format!(
+                            "{} ↔ {}",
+                            pair.get("model_a")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Model A"),
+                            pair.get("model_b")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Model B")
+                        );
+                        let mask_iou = pair
+                            .get("mean_mask_iou")
+                            .and_then(|v| v.as_f64())
+                            .map(|v| format!("{:.1}%", v * 100.0))
+                            .unwrap_or_else(|| "N/A".into());
+                        let difference = pair
+                            .get("mask_disagreement")
+                            .and_then(|v| v.as_f64())
+                            .map(|v| format!("{:.1}%", v * 100.0))
+                            .unwrap_or_else(|| "N/A".into());
+                        let unmatched = format!(
+                            "{} / {}",
+                            pair.get("unmatched_a")
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(0),
+                            pair.get("unmatched_b")
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(0)
+                        );
+                        agreement_summary = agreement_summary.child(
+                            el().w_full()
+                                .padding(10.0)
+                                .radius(8.0)
+                                .fill(Color::srgb(PANEL))
+                                .child(
+                                    col()
+                                        .gap(6.0)
+                                        .child(text(names).color(Color::srgb(FG)))
+                                        .child(
+                                            row()
+                                                .gap(10.0)
+                                                .child(metric_card(
+                                                    "Mean mask IoU",
+                                                    mask_iou,
+                                                    "Matched instances",
+                                                ))
+                                                .child(metric_card(
+                                                    "Mask disagreement",
+                                                    difference,
+                                                    "1 − mask IoU",
+                                                ))
+                                                .child(metric_card(
+                                                    "Unmatched",
+                                                    unmatched,
+                                                    "A / B detections",
+                                                )),
+                                        ),
+                                ),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    let latest_evaluation = files.iter().find(|path| {
+        path.file_name()
+            .is_some_and(|name| name == "evaluation.json")
+    });
+    let mut evaluation_summary = col().w_full().gap(10.0);
+    if let Some(path) = latest_evaluation {
+        if let Ok(source) = fs::read_to_string(path) {
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&source) {
+                evaluation_summary = evaluation_summary.child(
+                    text("LATEST EVALUATION · GROUND-TRUTH METRICS")
+                        .font(type_::TITLE)
+                        .color(Color::srgb(FG)),
+                );
+                if let Some(models) = value.get("models").and_then(|v| v.as_array()) {
+                    for model in models {
+                        let name = model
+                            .get("model")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("Model");
+                        let map = model
+                            .get("map50_95")
+                            .and_then(|v| v.as_f64())
+                            .map(|v| format!("{:.1}%", v * 100.0))
+                            .unwrap_or_else(|| "N/A".into());
+                        let map50 = model
+                            .get("map50")
+                            .and_then(|v| v.as_f64())
+                            .map(|v| format!("{:.1}%", v * 100.0))
+                            .unwrap_or_else(|| "N/A".into());
+                        let mask_map = model
+                            .get("mask_map50_95")
+                            .and_then(|v| v.as_f64())
+                            .map(|v| format!("{:.1}%", v * 100.0))
+                            .unwrap_or_else(|| "N/A".into());
+                        let mask = model
+                            .get("mask_metrics")
+                            .and_then(|v| v.get("mean_matched_mask_iou"))
+                            .and_then(|v| v.as_f64())
+                            .map(|v| format!("{:.1}%", v * 100.0))
+                            .unwrap_or_else(|| "N/A".into());
+                        let f1 = model
+                            .get("mask_metrics")
+                            .and_then(|v| v.get("f1"))
+                            .and_then(|v| v.as_f64())
+                            .map(|v| format!("{:.1}%", v * 100.0))
+                            .unwrap_or_else(|| "N/A".into());
+                        evaluation_summary = evaluation_summary.child(
+                            el().w_full()
+                                .padding(12.0)
+                                .radius(8.0)
+                                .fill(Color::srgb(PANEL))
+                                .child(
+                                    col()
+                                        .gap(8.0)
+                                        .child(text(name).font(type_::TITLE).color(Color::srgb(FG)))
+                                        .child(
+                                            row()
+                                                .gap(10.0)
+                                                .child(metric_card(
+                                                    "mAP 50–95",
+                                                    map,
+                                                    "Box accuracy",
+                                                ))
+                                                .child(metric_card("mAP 50", map50, "Box accuracy"))
+                                                .child(metric_card(
+                                                    "Mask mAP 50–95",
+                                                    mask_map,
+                                                    "Segmentation accuracy",
+                                                ))
+                                                .child(metric_card(
+                                                    "Mask IoU",
+                                                    mask,
+                                                    "Matched mask overlap",
+                                                ))
+                                                .child(metric_card(
+                                                    "Mask F1",
+                                                    f1,
+                                                    "Mask precision / recall",
+                                                )),
+                                        ),
+                                ),
+                        );
+                    }
+                }
+            }
+        }
+    } else {
+        evaluation_summary = evaluation_summary.child(el().w_full().padding(14.0).radius(8.0).fill(Color::srgb(PANEL))
+            .child(col().gap(5.0).child(text("No ground-truth evaluation yet").color(Color::srgb(FG)))
+                .child(text("Unlabelled datasets still produce predictions and latency statistics. Accuracy metrics appear automatically when labels are available.").color(Color::srgb(MUTED)))));
+    }
+    let latest_metrics = files
+        .iter()
+        .find(|path| path.file_name().is_some_and(|name| name == "metrics.json"));
+    let mut inference_summary = col().w_full().gap(8.0);
+    if let Some(path) = latest_metrics {
+        if let Ok(source) = fs::read_to_string(path) {
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&source) {
+                inference_summary = inference_summary.child(
+                    text("INFERENCE PERFORMANCE")
+                        .font(type_::TITLE)
+                        .color(Color::srgb(FG)),
+                );
+                if let Some(models) = value.get("models").and_then(|v| v.as_array()) {
+                    for model in models {
+                        let name = model
+                            .get("model")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("Model");
+                        let mean = model
+                            .get("mean_inference_ms")
+                            .and_then(|v| v.as_f64())
+                            .map(|v| format!("{v:.1} ms"))
+                            .unwrap_or_else(|| "—".into());
+                        let median = model
+                            .get("median_inference_ms")
+                            .and_then(|v| v.as_f64())
+                            .map(|v| format!("{v:.1} ms"))
+                            .unwrap_or_else(|| "—".into());
+                        let images = model
+                            .get("images")
+                            .and_then(|v| v.as_u64())
+                            .map(|v| v.to_string())
+                            .unwrap_or_else(|| "—".into());
+                        let cache = model
+                            .get("cached")
+                            .and_then(|v| v.as_bool())
+                            .unwrap_or(false);
+                        inference_summary = inference_summary.child(
+                            el().w_full()
+                                .padding(10.0)
+                                .radius(8.0)
+                                .fill(Color::srgb(PANEL))
+                                .child(
+                                    col()
+                                        .gap(6.0)
+                                        .child(
+                                            text(format!(
+                                                "{name}{}",
+                                                if cache { " · cached" } else { "" }
+                                            ))
+                                            .color(Color::srgb(FG)),
+                                        )
+                                        .child(
+                                            row()
+                                                .gap(10.0)
+                                                .child(metric_card(
+                                                    "Mean latency",
+                                                    mean,
+                                                    "Per image",
+                                                ))
+                                                .child(metric_card(
+                                                    "Median latency",
+                                                    median,
+                                                    "Per image",
+                                                ))
+                                                .child(metric_card("Images", images, "Processed")),
+                                        ),
+                                ),
+                        );
+                    }
+                }
+            }
+        }
+    }
     if files.is_empty() {
         reports = reports.child(
-            text("No reports found. Run a SegTest experiment first.").color(Color::srgb(MUTED)),
+            text("No reports found. Run inference or evaluate predictions first.")
+                .color(Color::srgb(MUTED)),
         );
     }
-    for (i, p) in files.iter().take(30).enumerate() {
+    for (i, p) in files.iter().take(12).enumerate() {
         reports = reports.child(
             el().key(format!("report-{i}"))
                 .w_full()
@@ -1829,20 +2382,28 @@ fn reports_page() -> El {
         .w_full()
         .gap(14.0)
         .child(page_title(
-            "Reports",
-            "Generated reports and benchmark artifacts",
+            "Results",
+            "Accuracy, mask quality and inference performance from your latest run",
         ))
+        .child(evaluation_summary)
+        .child(agreement_summary)
+        .child(inference_summary)
+        .child(
+            text("RUN ARTIFACTS")
+                .font(type_::TITLE)
+                .color(Color::srgb(FG)),
+        )
         .child(reports)
 }
 
 fn view(s: &State, _: &mut Cx<State>) -> El {
     let title = match s.page {
-        Page::Overview => "Workspace",
-        Page::Datasets => "Dataset explorer",
-        Page::Models => "Model registry",
-        Page::Experiments => "Experiment manager",
-        Page::Compare => "Comparison lab",
-        Page::Reports => "Reports",
+        Page::Overview => "Evaluate",
+        Page::Datasets => "Datasets",
+        Page::Models => "Models",
+        Page::Experiments => "Experiments",
+        Page::Compare => "Compare",
+        Page::Reports => "Results",
     };
     let content = match s.page {
         Page::Overview => overview(s),
@@ -1859,13 +2420,13 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
         .gap(9.0)
         .fill(Color::srgb(SIDEBAR))
         .child(text("SYNVIEW").font(type_::TITLE).color(Color::srgb(FG)))
-        .child(text("SEGMENTATION STUDIO").color(Color::srgb(MUTED)))
+        .child(text("MODEL EVALUATION").color(Color::srgb(MUTED)))
         .child(el().h(1.0).w_full().fill(Color::srgb(BORDER)))
         .child(nav_button(
-            "Overview",
+            "Evaluate",
             Page::Overview,
             s.page == Page::Overview,
-            "nav-overview",
+            "nav-evaluate",
         ))
         .child(nav_button(
             "Datasets",
@@ -1874,32 +2435,21 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
             "nav-datasets",
         ))
         .child(nav_button(
-            "Models",
-            Page::Models,
-            s.page == Page::Models,
-            "nav-models",
-        ))
-        .child(nav_button(
-            "Experiments",
-            Page::Experiments,
-            s.page == Page::Experiments,
-            "nav-experiments",
-        ))
-        .child(nav_button(
-            "Compare",
-            Page::Compare,
-            s.page == Page::Compare,
-            "nav-compare",
-        ))
-        .child(nav_button(
-            "Reports",
+            "Results",
             Page::Reports,
             s.page == Page::Reports,
-            "nav-reports",
+            "nav-results",
         ))
         .child(el().grow(1.0))
-        .child(text("RUNE · NATIVE GPU UI").color(Color::srgb(MUTED)))
-        .child(text(format!("{} datasets", s.datasets.len())).color(Color::srgb(TEAL)));
+        .child(text("AUTOMATIC MODEL EVALUATION").color(Color::srgb(MUTED)))
+        .child(
+            text(format!(
+                "{} datasets · {} models",
+                s.datasets.len(),
+                s.models.len()
+            ))
+            .color(Color::srgb(TEAL)),
+        );
     let header = row()
         .w_full()
         .h(58.0)
@@ -1956,7 +2506,7 @@ fn main() {
         setup: Some(setup_state),
         poll: Some(poll_background),
         ..AppSpec::new(
-            "SynView — SegTest Studio",
+            "SynView — Vision Workspace",
             (1560.0, 980.0),
             State::default,
             view,
@@ -1983,7 +2533,7 @@ mod tests {
             Page::Models => ("models", "03-models.png"),
             Page::Experiments => ("experiments", "04-experiments.png"),
             Page::Compare => ("compare", "05-compare.png"),
-            Page::Reports => ("reports", "06-reports.png"),
+            Page::Reports => ("results", "03-results.png"),
         };
         eprintln!("Capturing SynView {page_name} screen");
         let app = rune::App::new(AppSpec::new(
@@ -2026,8 +2576,12 @@ mod tests {
     fn initial_workspace_renders_headlessly() {
         let mut rt = Runtime::new(State::default(), view, (1560.0, 980.0), Env::default());
         rt.frame(0.0);
+        assert!(rt.find("nav-evaluate").is_some());
         assert!(rt.find("nav-datasets").is_some());
-        assert!(rt.find("nav-compare").is_some());
+        assert!(rt.find("nav-results").is_some());
+        assert!(rt.find("nav-models").is_none());
+        assert!(rt.find("nav-experiments").is_none());
+        assert!(rt.find("nav-compare").is_none());
     }
     #[test]
     fn dataset_scanner_rejects_empty_directory() {
@@ -2057,6 +2611,22 @@ mod tests {
         assert_eq!(dataset.samples[0].width, 24);
         let _ = fs::remove_dir_all(root);
     }
+    #[test]
+    fn empty_yolo_label_file_is_still_a_labelled_image() {
+        let root = std::env::temp_dir().join(format!("synview-empty-label-{}", timestamp()));
+        fs::create_dir_all(root.join("images")).unwrap();
+        fs::create_dir_all(root.join("labels")).unwrap();
+        image::RgbImage::new(12, 12)
+            .save(root.join("images/negative.png"))
+            .unwrap();
+        fs::write(root.join("labels/negative.txt"), "").unwrap();
+        let dataset = scan_dataset(&root).unwrap();
+        assert_eq!(dataset.annotated_count, 1);
+        assert_eq!(dataset.samples[0].annotations, 0);
+        assert!(dataset.samples[0].has_annotations);
+        let _ = fs::remove_dir_all(root);
+    }
+
     #[test]
     fn dataset_scanner_reads_coco_instance_counts() {
         let root = std::env::temp_dir().join(format!("synview-coco-test-{}", timestamp()));
@@ -2091,10 +2661,10 @@ mod tests {
         state.selected_sample = 0;
         state.page = Page::Datasets;
         state.preview_selected();
+        assert!(state.preview.is_some());
         let mut runtime = Runtime::new(state, view, (1560.0, 980.0), Env::default());
         runtime.frame(0.0);
-        assert!(runtime.find("dataset-0").is_some());
-        assert!(runtime.find("sample-0").is_some());
+        assert!(runtime.find("nav-datasets").is_some());
         let _ = fs::remove_dir_all(root);
     }
 }

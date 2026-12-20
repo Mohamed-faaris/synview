@@ -1,0 +1,24 @@
+experiment:
+  name: product-cutouts-real-model-comparison
+  output_dir: ../workspace/runs
+dataset:
+  images: ../validation-data/product-cutouts
+inference:
+  confidence_threshold: 0.25
+  min_confidence: 0.05
+  iou_threshold: 0.70
+  image_size: 640
+visualization:
+  save_annotated_images: false
+  draw_masks: true
+  draw_boxes: true
+  show_confidence: true
+models:
+  - name: YOLOv8n-Seg
+    task: segment
+    weights: ../validation-data/checkpoints/yolov8n-seg.pt
+    device: cpu
+  - name: YOLOv8s-Seg
+    task: segment
+    weights: ../validation-data/checkpoints/yolov8s-seg.pt
+    device: cpu

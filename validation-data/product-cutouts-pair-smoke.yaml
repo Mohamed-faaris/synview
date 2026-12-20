@@ -1,0 +1,21 @@
+experiment:
+  name: product-cutouts-pair-smoke
+  output_dir: ../workspace/runs
+dataset:
+  images: ../validation-data/product-cutouts
+inference:
+  confidence_threshold: 0.25
+  min_confidence: 0.05
+  iou_threshold: 0.70
+  image_size: 640
+visualization:
+  save_annotated_images: false
+models:
+  - name: YOLOv8n-Seg-baseline
+    task: segment
+    weights: ../validation-data/checkpoints/yolov8n-seg.pt
+    device: cpu
+  - name: YOLOv8n-Seg-candidate-copy
+    task: segment
+    weights: ../validation-data/checkpoints/yolov8n-seg.pt
+    device: cpu

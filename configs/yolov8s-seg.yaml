@@ -1,0 +1,20 @@
+experiment:
+  name: synview-yolov8s-seg
+  output_dir: ../workspace/runs
+dataset:
+  images: ../validation-data/product-cutouts
+inference:
+  confidence_threshold: 0.25
+  min_confidence: 0.05
+  iou_threshold: 0.70
+  image_size: 640
+visualization:
+  save_annotated_images: true
+  draw_masks: true
+  draw_boxes: true
+  show_confidence: true
+models:
+  - name: YOLOv8s-Seg
+    task: segment
+    weights: ../validation-data/checkpoints/yolov8s-seg.pt
+    device: cpu

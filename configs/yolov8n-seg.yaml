@@ -1,0 +1,25 @@
+experiment:
+  name: synview-yolov8n-seg
+  output_dir: ../workspace/runs
+
+dataset:
+  images: ../validation-data/syngen-gallery9/images
+
+inference:
+  confidence_threshold: 0.25
+  min_confidence: 0.05
+  iou_threshold: 0.70
+  image_size: 640
+
+visualization:
+  save_annotated_images: true
+  draw_masks: true
+  draw_boxes: true
+  show_confidence: true
+
+models:
+  - name: YOLOv8n-Seg-COCO
+    type: yolo
+    task: segment
+    weights: ../validation-data/checkpoints/yolov8n-seg.pt
+    device: cpu

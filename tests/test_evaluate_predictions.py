@@ -196,6 +196,8 @@ def test_polygon_mask_evaluation_and_map_metrics(tmp_path: Path) -> None:
     assert metrics["map50"] == 1.0
     assert metrics["mask_metrics"]["tp"] == 1
     assert metrics["mask_metrics"]["mean_matched_mask_iou"] == 1.0
+    assert metrics["mask_map50"] == 1.0
+    assert metrics["mask_map50_95"] == 1.0
 
 
 def test_coco_rle_and_map_50_95(tmp_path: Path) -> None:
@@ -230,6 +232,7 @@ def test_coco_rle_and_map_50_95(tmp_path: Path) -> None:
     assert metrics["map50_95"] == 1.0
     assert metrics["ap_by_iou"]["0.95"] == 1.0
     assert metrics["models"][0]["mask_metrics"]["mean_matched_mask_iou"] == 1.0
+    assert metrics["models"][0]["mask_map50_95"] == 1.0
 
 
 def test_multiple_records_for_same_model_and_image_are_merged(tmp_path: Path) -> None:

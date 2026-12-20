@@ -1,0 +1,4 @@
+numpy>=1.23
+Pillow>=9
+PyYAML>=6
+pycocotools>=2.0.7
