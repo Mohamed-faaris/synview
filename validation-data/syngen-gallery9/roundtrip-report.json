@@ -1,0 +1,245 @@
+{
+  "annotation_format": "COCO",
+  "annotation_file": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/annotations/instances_val.json",
+  "predictions_file": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/ground-truth-roundtrip.predictions.json",
+  "iou_threshold": 0.5,
+  "confidence_threshold": 0.25,
+  "class_matching": "case-insensitive class names when both sides provide them; numeric class IDs otherwise",
+  "models": [
+    {
+      "model": "ground-truth-roundtrip",
+      "images_with_ground_truth": 9,
+      "images_with_predictions": 9,
+      "tp": 36,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mean_matched_box_iou": 1.0,
+      "map50": 1.0,
+      "map50_95": 1.0,
+      "ap_by_iou": {
+        "0.50": 1.0,
+        "0.55": 1.0,
+        "0.60": 1.0,
+        "0.65": 1.0,
+        "0.70": 1.0,
+        "0.75": 1.0,
+        "0.80": 1.0,
+        "0.85": 1.0,
+        "0.90": 1.0,
+        "0.95": 1.0
+      },
+      "ap_definition": "101-point interpolated AP; COCO mAP averages class AP over IoU 0.50:0.95 in 0.05 steps",
+      "mask_metrics": {
+        "images_with_masks": 9,
+        "tp": 36,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "mean_matched_mask_iou": 1.0
+      },
+      "per_class": [
+        {
+          "class": "iyzu_box",
+          "tp": 36,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "ground_truth": 36,
+          "predictions": 36,
+          "ap": 1.0
+        }
+      ],
+      "per_image": [
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_01_white_retail_shelf_wide_front.jpg",
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "mean_matched_iou": 1.0
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_02_white_retail_shelf_left_oblique.jpg",
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "mean_matched_iou": 1.0
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_03_white_retail_shelf_right_elevated.jpg",
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "mean_matched_iou": 1.0
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_04_glossy_metal_rack_wide_front.jpg",
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "mean_matched_iou": 1.0
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_05_glossy_metal_rack_left_oblique.jpg",
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "mean_matched_iou": 1.0
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_06_glossy_metal_rack_right_elevated.jpg",
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "mean_matched_iou": 1.0
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_07_cluttered_aisle_wide_front.jpg",
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "mean_matched_iou": 1.0
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_08_cluttered_aisle_left_oblique.jpg",
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "mean_matched_iou": 1.0
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_09_cluttered_aisle_right_elevated.jpg",
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "mean_matched_iou": 1.0
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Mask metrics require pycocotools and segmentation geometry in both ground truth and predictions.",
+    "Class-aware greedy one-to-one matching at the configured IoU threshold.",
+    "AP uses 101-point interpolation and COCO mAP@[.50:.95] averages the ten configured IoU thresholds."
+  ],
+  "model": "ground-truth-roundtrip",
+  "images_with_ground_truth": 9,
+  "images_with_predictions": 9,
+  "tp": 36,
+  "fp": 0,
+  "fn": 0,
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1": 1.0,
+  "mean_matched_box_iou": 1.0,
+  "map50": 1.0,
+  "map50_95": 1.0,
+  "ap_by_iou": {
+    "0.50": 1.0,
+    "0.55": 1.0,
+    "0.60": 1.0,
+    "0.65": 1.0,
+    "0.70": 1.0,
+    "0.75": 1.0,
+    "0.80": 1.0,
+    "0.85": 1.0,
+    "0.90": 1.0,
+    "0.95": 1.0
+  },
+  "ap_definition": "101-point interpolated AP; COCO mAP averages class AP over IoU 0.50:0.95 in 0.05 steps",
+  "mask_metrics": {
+    "images_with_masks": 9,
+    "tp": 36,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "mean_matched_mask_iou": 1.0
+  },
+  "per_class": [
+    {
+      "class": "iyzu_box",
+      "tp": 36,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "ground_truth": 36,
+      "predictions": 36,
+      "ap": 1.0
+    }
+  ],
+  "per_image": [
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_01_white_retail_shelf_wide_front.jpg",
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "mean_matched_iou": 1.0
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_02_white_retail_shelf_left_oblique.jpg",
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "mean_matched_iou": 1.0
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_03_white_retail_shelf_right_elevated.jpg",
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "mean_matched_iou": 1.0
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_04_glossy_metal_rack_wide_front.jpg",
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "mean_matched_iou": 1.0
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_05_glossy_metal_rack_left_oblique.jpg",
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "mean_matched_iou": 1.0
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_06_glossy_metal_rack_right_elevated.jpg",
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "mean_matched_iou": 1.0
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_07_cluttered_aisle_wide_front.jpg",
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "mean_matched_iou": 1.0
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_08_cluttered_aisle_left_oblique.jpg",
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "mean_matched_iou": 1.0
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_09_cluttered_aisle_right_elevated.jpg",
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "mean_matched_iou": 1.0
+    }
+  ]
+}

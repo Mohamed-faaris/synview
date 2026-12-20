@@ -1,0 +1,172 @@
+{
+  "dataset": {
+    "name": "SynGen environment_gallery_9",
+    "kind": "synthetic rendered RGB + instance masks",
+    "images": 9,
+    "ground_truth_instances": 36,
+    "resolution": [
+      1280,
+      720
+    ]
+  },
+  "model": {
+    "name": "YOLOv8n-Seg",
+    "source": "Ultralytics official pretrained COCO segmentation checkpoint",
+    "checkpoint": "checkpoints/yolov8n-seg.pt",
+    "sha256": "a7cd8f929e1903d78a12a48efecab430209f18dc46cb96c3599a5980c63c423c",
+    "device": "CPU"
+  },
+  "runtime": {
+    "architecture": "aarch64",
+    "torch": "2.2.2",
+    "ultralytics": "8.3.0",
+    "opencv": "4.11.0",
+    "numpy": "1.26.4"
+  },
+  "inference": {
+    "model": "YOLOv8n-Seg-COCO",
+    "type": "yolo",
+    "status": "ok",
+    "num_classes": null,
+    "load_ms": 2190.48,
+    "images_processed": 9,
+    "successful_images": 9,
+    "failed_images": 0,
+    "detections_at_or_above_threshold": 16,
+    "low_confidence_detections": 76,
+    "mean_inference_ms": 512.701,
+    "median_inference_ms": 461.908,
+    "p95_inference_ms": 629.424,
+    "fps": 1.95,
+    "current_process_rss_mb": 445.18,
+    "process_peak_rss_mb": 617.47
+  },
+  "evaluation": {
+    "file": "model-evaluation.json",
+    "interpretation": "Not a valid target-class benchmark: pretrained COCO classes do not include the custom iyzu_box class. The run validates model loading, segmentation inference, mask serialization, and evaluator interoperability; reported zero class matches reflect this taxonomy mismatch."
+  },
+  "real_product_cutout_validation": {
+    "dataset": {
+      "images": 2,
+      "classes": [
+        "bottle",
+        "orange"
+      ],
+      "mask_source": "original RGBA alpha channel thresholded at 128",
+      "type": "real product cutout images; not camera captures"
+    },
+    "inference": {
+      "model": "YOLOv8n-Seg-COCO",
+      "type": "yolo",
+      "status": "ok",
+      "num_classes": null,
+      "load_ms": 2246.489,
+      "images_processed": 2,
+      "successful_images": 2,
+      "failed_images": 0,
+      "detections_at_or_above_threshold": 4,
+      "low_confidence_detections": 2,
+      "mean_inference_ms": 733.732,
+      "median_inference_ms": 733.732,
+      "p95_inference_ms": 736.066,
+      "fps": 1.363,
+      "current_process_rss_mb": 416.2,
+      "process_peak_rss_mb": 449.74
+    },
+    "evaluation": {
+      "tp": 1,
+      "fp": 2,
+      "fn": 1,
+      "precision": 0.333333,
+      "recall": 0.5,
+      "f1": 0.4,
+      "map50": 0.5,
+      "map50_95": 0.35,
+      "mask_metrics": {
+        "images_with_masks": 2,
+        "tp": 1,
+        "fp": 2,
+        "fn": 1,
+        "precision": 0.333333,
+        "recall": 0.5,
+        "f1": 0.4,
+        "mean_matched_mask_iou": 0.880564
+      },
+      "per_class": [
+        {
+          "class": "bottle",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 1,
+          "predictions": 0,
+          "ap": 0.0
+        },
+        {
+          "class": "car",
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 2,
+          "ap": null
+        },
+        {
+          "class": "frisbee",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        },
+        {
+          "class": "orange",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "ground_truth": 1,
+          "predictions": 1,
+          "ap": 1.0
+        },
+        {
+          "class": "stop sign",
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        },
+        {
+          "class": "surfboard",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        }
+      ]
+    },
+    "interpretation": "The orange instance was detected and its matched mask IoU was 0.880564. The bottle instance was missed; additional COCO classes produced false positives. This is a small product-cutout smoke benchmark, not a representative camera-domain benchmark."
+  }
+}

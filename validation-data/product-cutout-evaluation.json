@@ -1,0 +1,267 @@
+{
+  "annotation_format": "COCO",
+  "annotation_file": "/home/darsipro/local-code-twin/synview/validation-data/product-cutouts/annotations/instances_val.json",
+  "predictions_file": "/home/darsipro/local-code-twin/synview/validation-data/runs/synview-yolov8n-seg-product-cutouts_20261220_123649/YOLOv8n-Seg-COCO/predictions.json",
+  "iou_threshold": 0.5,
+  "confidence_threshold": 0.25,
+  "class_matching": "case-insensitive class names when both sides provide them; numeric class IDs otherwise",
+  "models": [
+    {
+      "model": "YOLOv8n-Seg-COCO",
+      "images_with_ground_truth": 2,
+      "images_with_predictions": 2,
+      "tp": 1,
+      "fp": 2,
+      "fn": 1,
+      "precision": 0.333333,
+      "recall": 0.5,
+      "f1": 0.4,
+      "mean_matched_box_iou": 0.842207,
+      "map50": 0.5,
+      "map50_95": 0.35,
+      "ap_by_iou": {
+        "0.50": 0.5,
+        "0.55": 0.5,
+        "0.60": 0.5,
+        "0.65": 0.5,
+        "0.70": 0.5,
+        "0.75": 0.5,
+        "0.80": 0.5,
+        "0.85": 0.0,
+        "0.90": 0.0,
+        "0.95": 0.0
+      },
+      "ap_definition": "101-point interpolated AP; COCO mAP averages class AP over IoU 0.50:0.95 in 0.05 steps",
+      "mask_metrics": {
+        "images_with_masks": 2,
+        "tp": 1,
+        "fp": 2,
+        "fn": 1,
+        "precision": 0.333333,
+        "recall": 0.5,
+        "f1": 0.4,
+        "mean_matched_mask_iou": 0.880564
+      },
+      "per_class": [
+        {
+          "class": "bottle",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 1,
+          "predictions": 0,
+          "ap": 0.0
+        },
+        {
+          "class": "car",
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 2,
+          "ap": null
+        },
+        {
+          "class": "frisbee",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        },
+        {
+          "class": "orange",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "ground_truth": 1,
+          "predictions": 1,
+          "ap": 1.0
+        },
+        {
+          "class": "stop sign",
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        },
+        {
+          "class": "surfboard",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        }
+      ],
+      "per_image": [
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/product-cutouts/images/orange.png",
+          "tp": 1,
+          "fp": 1,
+          "fn": 0,
+          "mean_matched_iou": 0.8422066656785943
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/product-cutouts/images/coke.png",
+          "tp": 0,
+          "fp": 1,
+          "fn": 1,
+          "mean_matched_iou": null
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Mask metrics require pycocotools and segmentation geometry in both ground truth and predictions.",
+    "Class-aware greedy one-to-one matching at the configured IoU threshold.",
+    "AP uses 101-point interpolation and COCO mAP@[.50:.95] averages the ten configured IoU thresholds."
+  ],
+  "model": "YOLOv8n-Seg-COCO",
+  "images_with_ground_truth": 2,
+  "images_with_predictions": 2,
+  "tp": 1,
+  "fp": 2,
+  "fn": 1,
+  "precision": 0.333333,
+  "recall": 0.5,
+  "f1": 0.4,
+  "mean_matched_box_iou": 0.842207,
+  "map50": 0.5,
+  "map50_95": 0.35,
+  "ap_by_iou": {
+    "0.50": 0.5,
+    "0.55": 0.5,
+    "0.60": 0.5,
+    "0.65": 0.5,
+    "0.70": 0.5,
+    "0.75": 0.5,
+    "0.80": 0.5,
+    "0.85": 0.0,
+    "0.90": 0.0,
+    "0.95": 0.0
+  },
+  "ap_definition": "101-point interpolated AP; COCO mAP averages class AP over IoU 0.50:0.95 in 0.05 steps",
+  "mask_metrics": {
+    "images_with_masks": 2,
+    "tp": 1,
+    "fp": 2,
+    "fn": 1,
+    "precision": 0.333333,
+    "recall": 0.5,
+    "f1": 0.4,
+    "mean_matched_mask_iou": 0.880564
+  },
+  "per_class": [
+    {
+      "class": "bottle",
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 1,
+      "predictions": 0,
+      "ap": 0.0
+    },
+    {
+      "class": "car",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 2,
+      "ap": null
+    },
+    {
+      "class": "frisbee",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 1,
+      "ap": null
+    },
+    {
+      "class": "orange",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "ground_truth": 1,
+      "predictions": 1,
+      "ap": 1.0
+    },
+    {
+      "class": "stop sign",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 1,
+      "ap": null
+    },
+    {
+      "class": "surfboard",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 1,
+      "ap": null
+    }
+  ],
+  "per_image": [
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/product-cutouts/images/orange.png",
+      "tp": 1,
+      "fp": 1,
+      "fn": 0,
+      "mean_matched_iou": 0.8422066656785943
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/product-cutouts/images/coke.png",
+      "tp": 0,
+      "fp": 1,
+      "fn": 1,
+      "mean_matched_iou": null
+    }
+  ]
+}

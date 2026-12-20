@@ -1,0 +1,725 @@
+{
+  "annotation_format": "COCO",
+  "annotation_file": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/annotations/instances_val.json",
+  "predictions_file": "/home/darsipro/local-code-twin/synview/validation-data/runs/synview-yolov8n-seg-gallery9_20261220_122755/predictions.json",
+  "iou_threshold": 0.5,
+  "confidence_threshold": 0.25,
+  "class_matching": "case-insensitive class names when both sides provide them; numeric class IDs otherwise",
+  "models": [
+    {
+      "model": "YOLOv8n-Seg-COCO",
+      "images_with_ground_truth": 9,
+      "images_with_predictions": 9,
+      "tp": 0,
+      "fp": 16,
+      "fn": 36,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mean_matched_box_iou": null,
+      "map50": 0.0,
+      "map50_95": 0.0,
+      "ap_by_iou": {
+        "0.50": 0.0,
+        "0.55": 0.0,
+        "0.60": 0.0,
+        "0.65": 0.0,
+        "0.70": 0.0,
+        "0.75": 0.0,
+        "0.80": 0.0,
+        "0.85": 0.0,
+        "0.90": 0.0,
+        "0.95": 0.0
+      },
+      "ap_definition": "101-point interpolated AP; COCO mAP averages class AP over IoU 0.50:0.95 in 0.05 steps",
+      "mask_metrics": {
+        "images_with_masks": 9,
+        "tp": 0,
+        "fp": 16,
+        "fn": 36,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "mean_matched_mask_iou": null
+      },
+      "per_class": [
+        {
+          "class": "apple",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        },
+        {
+          "class": "banana",
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 3,
+          "ap": null
+        },
+        {
+          "class": "book",
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 14,
+          "ap": null
+        },
+        {
+          "class": "bottle",
+          "tp": 0,
+          "fp": 2,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 9,
+          "ap": null
+        },
+        {
+          "class": "cell phone",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 2,
+          "ap": null
+        },
+        {
+          "class": "chair",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        },
+        {
+          "class": "cup",
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 18,
+          "ap": null
+        },
+        {
+          "class": "iyzu_box",
+          "tp": 0,
+          "fp": 0,
+          "fn": 36,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 36,
+          "predictions": 0,
+          "ap": 0.0
+        },
+        {
+          "class": "knife",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        },
+        {
+          "class": "laptop",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        },
+        {
+          "class": "microwave",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 2,
+          "ap": null
+        },
+        {
+          "class": "orange",
+          "tp": 0,
+          "fp": 4,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 7,
+          "ap": null
+        },
+        {
+          "class": "refrigerator",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        },
+        {
+          "class": "sink",
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 8,
+          "ap": null
+        },
+        {
+          "class": "sports ball",
+          "tp": 0,
+          "fp": 3,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 7,
+          "ap": null
+        },
+        {
+          "class": "toaster",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 2,
+          "ap": null
+        },
+        {
+          "class": "toilet",
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        },
+        {
+          "class": "toothbrush",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        },
+        {
+          "class": "tv",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 2,
+          "ap": null
+        },
+        {
+          "class": "umbrella",
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 1,
+          "ap": null
+        },
+        {
+          "class": "vase",
+          "tp": 0,
+          "fp": 2,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ground_truth": 0,
+          "predictions": 10,
+          "ap": null
+        }
+      ],
+      "per_image": [
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_01_white_retail_shelf_wide_front.jpg",
+          "tp": 0,
+          "fp": 3,
+          "fn": 4,
+          "mean_matched_iou": null
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_02_white_retail_shelf_left_oblique.jpg",
+          "tp": 0,
+          "fp": 1,
+          "fn": 4,
+          "mean_matched_iou": null
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_03_white_retail_shelf_right_elevated.jpg",
+          "tp": 0,
+          "fp": 2,
+          "fn": 4,
+          "mean_matched_iou": null
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_04_glossy_metal_rack_wide_front.jpg",
+          "tp": 0,
+          "fp": 2,
+          "fn": 4,
+          "mean_matched_iou": null
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_05_glossy_metal_rack_left_oblique.jpg",
+          "tp": 0,
+          "fp": 1,
+          "fn": 4,
+          "mean_matched_iou": null
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_06_glossy_metal_rack_right_elevated.jpg",
+          "tp": 0,
+          "fp": 2,
+          "fn": 4,
+          "mean_matched_iou": null
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_07_cluttered_aisle_wide_front.jpg",
+          "tp": 0,
+          "fp": 1,
+          "fn": 4,
+          "mean_matched_iou": null
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_08_cluttered_aisle_left_oblique.jpg",
+          "tp": 0,
+          "fp": 2,
+          "fn": 4,
+          "mean_matched_iou": null
+        },
+        {
+          "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_09_cluttered_aisle_right_elevated.jpg",
+          "tp": 0,
+          "fp": 2,
+          "fn": 4,
+          "mean_matched_iou": null
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Mask metrics require pycocotools and segmentation geometry in both ground truth and predictions.",
+    "Class-aware greedy one-to-one matching at the configured IoU threshold.",
+    "AP uses 101-point interpolation and COCO mAP@[.50:.95] averages the ten configured IoU thresholds."
+  ],
+  "model": "YOLOv8n-Seg-COCO",
+  "images_with_ground_truth": 9,
+  "images_with_predictions": 9,
+  "tp": 0,
+  "fp": 16,
+  "fn": 36,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "mean_matched_box_iou": null,
+  "map50": 0.0,
+  "map50_95": 0.0,
+  "ap_by_iou": {
+    "0.50": 0.0,
+    "0.55": 0.0,
+    "0.60": 0.0,
+    "0.65": 0.0,
+    "0.70": 0.0,
+    "0.75": 0.0,
+    "0.80": 0.0,
+    "0.85": 0.0,
+    "0.90": 0.0,
+    "0.95": 0.0
+  },
+  "ap_definition": "101-point interpolated AP; COCO mAP averages class AP over IoU 0.50:0.95 in 0.05 steps",
+  "mask_metrics": {
+    "images_with_masks": 9,
+    "tp": 0,
+    "fp": 16,
+    "fn": 36,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "mean_matched_mask_iou": null
+  },
+  "per_class": [
+    {
+      "class": "apple",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 1,
+      "ap": null
+    },
+    {
+      "class": "banana",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 3,
+      "ap": null
+    },
+    {
+      "class": "book",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 14,
+      "ap": null
+    },
+    {
+      "class": "bottle",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 9,
+      "ap": null
+    },
+    {
+      "class": "cell phone",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 2,
+      "ap": null
+    },
+    {
+      "class": "chair",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 1,
+      "ap": null
+    },
+    {
+      "class": "cup",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 18,
+      "ap": null
+    },
+    {
+      "class": "iyzu_box",
+      "tp": 0,
+      "fp": 0,
+      "fn": 36,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 36,
+      "predictions": 0,
+      "ap": 0.0
+    },
+    {
+      "class": "knife",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 1,
+      "ap": null
+    },
+    {
+      "class": "laptop",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 1,
+      "ap": null
+    },
+    {
+      "class": "microwave",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 2,
+      "ap": null
+    },
+    {
+      "class": "orange",
+      "tp": 0,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 7,
+      "ap": null
+    },
+    {
+      "class": "refrigerator",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 1,
+      "ap": null
+    },
+    {
+      "class": "sink",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 8,
+      "ap": null
+    },
+    {
+      "class": "sports ball",
+      "tp": 0,
+      "fp": 3,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 7,
+      "ap": null
+    },
+    {
+      "class": "toaster",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 2,
+      "ap": null
+    },
+    {
+      "class": "toilet",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 1,
+      "ap": null
+    },
+    {
+      "class": "toothbrush",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 1,
+      "ap": null
+    },
+    {
+      "class": "tv",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 2,
+      "ap": null
+    },
+    {
+      "class": "umbrella",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 1,
+      "ap": null
+    },
+    {
+      "class": "vase",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "ground_truth": 0,
+      "predictions": 10,
+      "ap": null
+    }
+  ],
+  "per_image": [
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_01_white_retail_shelf_wide_front.jpg",
+      "tp": 0,
+      "fp": 3,
+      "fn": 4,
+      "mean_matched_iou": null
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_02_white_retail_shelf_left_oblique.jpg",
+      "tp": 0,
+      "fp": 1,
+      "fn": 4,
+      "mean_matched_iou": null
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_03_white_retail_shelf_right_elevated.jpg",
+      "tp": 0,
+      "fp": 2,
+      "fn": 4,
+      "mean_matched_iou": null
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_04_glossy_metal_rack_wide_front.jpg",
+      "tp": 0,
+      "fp": 2,
+      "fn": 4,
+      "mean_matched_iou": null
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_05_glossy_metal_rack_left_oblique.jpg",
+      "tp": 0,
+      "fp": 1,
+      "fn": 4,
+      "mean_matched_iou": null
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_06_glossy_metal_rack_right_elevated.jpg",
+      "tp": 0,
+      "fp": 2,
+      "fn": 4,
+      "mean_matched_iou": null
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_07_cluttered_aisle_wide_front.jpg",
+      "tp": 0,
+      "fp": 1,
+      "fn": 4,
+      "mean_matched_iou": null
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_08_cluttered_aisle_left_oblique.jpg",
+      "tp": 0,
+      "fp": 2,
+      "fn": 4,
+      "mean_matched_iou": null
+    },
+    {
+      "image": "/home/darsipro/local-code-twin/synview/validation-data/syngen-gallery9/images/scene_09_cluttered_aisle_right_elevated.jpg",
+      "tp": 0,
+      "fp": 2,
+      "fn": 4,
+      "mean_matched_iou": null
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+experiment:
+  name: synview-yolov8n-seg-product-cutouts
+  output_dir: runs
+
+dataset:
+  images: product-cutouts/images
+  recursive: false
+
+inference:
+  confidence_threshold: 0.15
+  min_confidence: 0.05
+  iou_threshold: 0.70
+  image_size: 640
+  warmup_runs: 1
+  fail_fast: true
+
+visualization:
+  save_annotated_images: true
+  draw_masks: true
+  draw_boxes: true
+  show_confidence: true
+  mask_alpha: 0.35
+
+contact_sheets:
+  enabled: true
+  include_high_confidence: true
+  include_low_confidence: true
+  include_no_detections: true
+  low_confidence_min: 0.05
+  low_confidence_max: 0.15
+  columns: 2
+  tile_width: 420
+  tile_height: 420
+  label_height: 34
+  padding: 10
+  tile_border: true
+  tile_border_width: 2
+
+benchmark:
+  save_json: true
+  save_csv: true
+
+models:
+  - name: YOLOv8n-Seg-COCO
+    type: yolo
+    task: segment
+    weights: checkpoints/yolov8n-seg.pt
+    device: cpu

@@ -1,0 +1,12 @@
+/target/
+/workspace/
+/.synview-cache/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+*.log
+
+# Local model weights and generated inference outputs (keep summaries, not binaries).
+validation-data/checkpoints/
+validation-data/runs/

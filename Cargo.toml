@@ -1,0 +1,15 @@
+[package]
+name = "synview"
+version = "0.1.0"
+edition = "2024"
+description = "Native computer-vision dataset and model evaluation workspace"
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "07912dbb8259af5fcda0f6350afdd9f670b7bb39", features = ["native-file-dialog"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp", "tiff"] }
+walkdir = "2.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+rusqlite = { version = "0.32", features = ["bundled"] }
+sha2 = "0.10"
